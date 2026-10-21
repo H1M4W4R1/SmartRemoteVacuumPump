@@ -24,8 +24,8 @@ bool fwControllerTargetOneshotPoll(FwConfig *config, FwSession *session, int32_t
     reached = fwControllerCommonPressureReached(config, pressureHpa);
     if (reached && session->pumpActive) {
         session->pumpActive = false;
-        session->currentPumpingSeconds = 0UL;
         Serial.printf("CTRL: target reached pressure_hPa=%ld\n", pressureHpa);
     }
-    return fwControllerCommonApplyOutputs(session);
+    ok = fwControllerCommonSetPumpDutyX1000(session->pumpActive ? 1000L : 0L);
+    return fwControllerCommonApplyOutputs(session) && ok;
 }

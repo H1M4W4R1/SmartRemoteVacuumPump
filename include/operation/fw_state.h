@@ -14,6 +14,7 @@ enum FwMode {
 struct FwConfig {
     uint32_t maxSessionSeconds;
     uint32_t maxPumpingSeconds;
+    bool pumpTimeoutLatch;
     FwMode mode;
     bool pumpRemoteDisabled;
     bool valveRemoteDisabled;
@@ -39,6 +40,10 @@ struct FwSession {
     int32_t maxPressureHpa;
     int32_t currentHoldPressureHpa;
     bool currentHoldPressureValid;
+    bool currentPreloadActive;
+    bool pressureValid;
+    bool faultLatched;
+    bool pumpLimitReached;
 };
 
 bool fwStateInit(FwConfig *config, FwSession *session);

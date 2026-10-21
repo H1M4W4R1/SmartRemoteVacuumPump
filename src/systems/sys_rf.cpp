@@ -14,10 +14,10 @@ static bool sysRfCodeInList(unsigned long code, const unsigned long *codes, size
     size_t index = 0U;
     assert(codes != nullptr);
     assert(count <= 8U);
-    if (codes == nullptr) {
+    if ((codes == nullptr) || (count > 8U)) {
         return false;
     }
-    for (index = 0U; index < count; index++) {
+    for (index = 0U; (index < 8U) && (index < count); index++) {
         if (codes[index] == code) {
             return true;
         }
@@ -69,15 +69,17 @@ bool sysRfPoll(SysRfButton *button)
     Serial.printf("RF: value=%lu bits=%u protocol=%u delay=%u\n",
         code, g_rf.getReceivedBitlength(), g_rf.getReceivedProtocol(), g_rf.getReceivedDelay());
     g_rf.resetAvailable();
+    detected = sysRfClassify(code);
+    if (detected == SYS_RF_BUTTON_NONE) {
+        Serial.printf("RF: unknown code %lu, add it to fw_config.h if needed\n", code);
+        return true;
+    }
     if ((code == g_lastCode) && ((nowMs - g_lastCodeMs) < FW_RF_DEBOUNCE_MS)) {
+        g_lastCodeMs = nowMs;
         return true;
     }
     g_lastCode = code;
     g_lastCodeMs = nowMs;
-    detected = sysRfClassify(code);
-    if (detected == SYS_RF_BUTTON_NONE) {
-        Serial.printf("RF: unknown code %lu, add it to fw_config.h if needed\n", code);
-    }
     *button = detected;
     return true;
 }

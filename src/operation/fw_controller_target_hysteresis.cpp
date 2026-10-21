@@ -25,17 +25,16 @@ bool fwControllerTargetHysteresisPoll(FwConfig *config, FwSession *session, int3
     reached = fwControllerCommonPressureReached(config, pressureHpa);
     if (reached && session->pumpActive) {
         session->pumpActive = false;
-        session->currentPumpingSeconds = 0UL;
         Serial.printf("CTRL: target reached pressure_hPa=%ld\n", pressureHpa);
     }
     restart = fwControllerCommonPressureBelowRestart(config, pressureHpa);
     if (restart && !session->temporaryPumpDisabled) {
         if (!session->pumpActive) {
-            session->currentPumpingSeconds = 0UL;
             Serial.printf("CTRL: target_hysteresis restart pressure_hPa=%ld target_hPa=%ld deadzone_hPa=%ld\n",
                 pressureHpa, config->targetPressureHpa, config->pressureDeadzoneHpa);
         }
         session->pumpActive = true;
     }
-    return fwControllerCommonApplyOutputs(session);
+    ok = fwControllerCommonSetPumpDutyX1000(session->pumpActive ? 1000L : 0L);
+    return fwControllerCommonApplyOutputs(session) && ok;
 }

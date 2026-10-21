@@ -20,6 +20,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <atomic>
 
 #ifndef BLUETOOTH_COMMAND_API_MAX_COMMANDS
 #define BLUETOOTH_COMMAND_API_MAX_COMMANDS 16u
@@ -112,7 +113,7 @@ private:
     static size_t _nx_transmit_length;
     static uint32_t _last_transmit_ms;
     static uint32_t _transmit_interval_ms;
-    static bool _is_connected;
+    static std::atomic<bool> _is_connected;
     static bool _is_discarding_packet;
 };
 

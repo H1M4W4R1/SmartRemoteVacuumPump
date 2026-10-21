@@ -7,14 +7,14 @@ This project is a direct upgrade of previous one available <a href="https://gith
 Firmware controls a normally-open valve and three parallel 555-type pumps using cheap -100 to 100kPa pressure sensor as feedback.
 Pumps can be controlled using 433MHz ASK remote or using BLE.
 
-Current version: `2.0.3`
+Current version: `3.0.0`
 
 ## Controls
 
 Button A controls the pump:
 
 - If the pump is off, button A starts the pump.
-- In manual mode, button A also locks the valve when starting the pump.
+- In manual mode, button A and BLE `Pump:1;` also lock the valve before starting the pump.
 - In automatic modes, button A does not change valve state.
 - In `target_hysteresis` and `target_adaptive`, button A follows the virtual controller state, so it suspends the controller even when the physical pump is currently idle at target pressure.
 - In `current_hysteresis` and `current_adaptive`, button A starts preload when the physical pump is off and captures the current pressure when stopping the pump.
@@ -43,13 +43,29 @@ Button B controls the valve:
 
 `current_adaptive` works like `target_adaptive`, but it uses the pressure captured when the pump is stopped over BLE or RF instead of the configured target pressure.
 
+Changing mode first stops the motor. Target modes require an explicit pump start after a mode change. Selecting a current mode captures the measured pressure and arms maintenance of that pressure. Opening the valve clears the captured pressure.
+
 Current modes let the user preload the chamber to the desired pressure, stop the pump, and let firmware maintain that captured pressure while the valve remains locked. If the mode is selected while the pump is already stopped, the firmware captures the current pressure once.
 
 ## Calibration
 
 Set `Calibration Active` to `1` over BLE when the valve is open and the sensor is reading atmospheric pressure. The firmware turns pump and valve outputs off before sampling, computes the divider multiplier from the 2.5 V zero-pressure point, stores it in NVS, and clears `Calibration Active`.
 
-If no calibration exists in NVS, the firmware attempts auto-calibration on boot.
+If no calibration exists in NVS, the firmware attempts auto-calibration on boot. The valve opens for two seconds before 16 samples are checked for stability. Invalid, saturated, unstable, or implausible samples block startup/calibration. A failed save does not replace the in-memory calibration.
+
+Version 3.0.0 uses calibrated ADC millivolts instead of scaling raw counts against an assumed 3.3 V reference. Older calibration records are recalibrated once on upgrade. **Keep the pressure port physically open to atmosphere during the first boot after upgrading.** Stable readings alone cannot prove atmospheric pressure.
+
+## Timeout and fault behavior
+
+`PumpTimeoutLatch` defaults to `1` on every boot. Pumping time accumulates across motor stops within the same valve-closed session. Reaching `MaxPumping` stops the motor and keeps the valve closed. BLE, RF, and automatic modes cannot restart it until the valve opens and ends the session.
+
+For the requested exceptional behavior, send `PumpTimeoutLatch:0;`. Pumping time then resets whenever the motor stops, including a timeout. BLE/RF may explicitly restart it, and automatic maintenance may restart on a later control iteration. Disabling the latch also clears an existing pumping-timeout latch. This setting is not saved in NVS; query it with `PumpTimeoutLatch;`.
+
+`MaxSession` always ends the session by stopping the motor and opening the valve. A time limit of zero blocks the corresponding operation; it does not disable the limit. Elapsed time includes delayed iterations, preserves partial seconds, and handles `millis()` rollover.
+
+Invalid sensor feedback, initialization failures, output failures, or configuration-save failures stop the motor and open the normally-open valve. Commands are blocked after a latched subsystem fault; the watchdog may reset the board. `DefaultOn` is honored only on a power-on reset, after successful initialization and a valid pressure reading; watchdog, software, and brownout resets leave the outputs off.
+
+No independent maximum-vacuum cutoff is implemented, per the hardware requirement. Target validation covers the vacuum sensor/control range, not an equipment safety rating. See [the review and bench checklist](SAFETY_REVIEW.MD).
 
 ## BLE
 
@@ -76,12 +92,13 @@ Write TX packets in the form `Command:data;`. Commands are case-insensitive; the
 | `Mode` | `Mode:automatic;` | `Mode:[mode];` | `manual`, `automatic`, `target_hysteresis`, `target_oneshot`, `target_adaptive`, `current_hysteresis`, or `current_adaptive` |
 | `Pump` | `Pump:1;` | `Pump:[0\|1];` | `0` or `1` |
 | `Valve` | `Valve:1;` | `Valve:[0\|1];` | `0` or `1` |
-| `CurrentPressure` | `CurrentPressure:-50000;` | `CurrentPressure:[hPa];` | Signed hPa integer |
-| `MaxSession` | `MaxSession:28800;` | `MaxSession:[seconds];` | Non-negative seconds integer |
-| `MaxPumping` | `MaxPumping:1500;` | `MaxPumping:[seconds];` | Non-negative seconds integer |
+| `CurrentPressure` |  --  | `CurrentPressure:[hPa];` | Read only; measured sensor feedback |
+| `MaxSession` | `MaxSession:28800;` | `MaxSession:[seconds];` | Integer `0` to `2147483647` seconds |
+| `MaxPumping` | `MaxPumping:1500;` | `MaxPumping:[seconds];` | Integer `0` to `2147483647` seconds |
+| `PumpTimeoutLatch` | `PumpTimeoutLatch:0;` | `PumpTimeoutLatch:[0\|1];` | `0` or `1`; boot default `1`, not persisted |
 | `PumpRemoteDisabled` | `PumpRemoteDisabled:1;` | `PumpRemoteDisabled:[0\|1];` | `0` or `1` |
 | `ValveRemoteDisabled` | `ValveRemoteDisabled:1;` | `ValveRemoteDisabled:[0\|1];` | `0` or `1` |
-| `TargetPressure` | `TargetPressure:-50000;` | `TargetPressure:[hPa];` | Signed hPa integer |
+| `TargetPressure` | `TargetPressure:-500;` | `TargetPressure:[hPa];` | Integer `-1000` to `0` hPa; `-500` hPa = `-50` kPa |
 | `DefaultOn` | `DefaultOn:1;` | `DefaultOn:[0\|1];` | `0` or `1` |
 | `CalibrationActive` | `CalibrationActive:1;` | `CalibrationActive:[0\|1];` | `0` or `1` |
 | `PressureDeadzone` | `PressureDeadzone:50;` | `PressureDeadzone:[hPa];` | Integer `0` to `1000` hPa |
@@ -119,9 +136,14 @@ All errors are returned through RX as `ERR:error_type;`.
 | `out_of_range` | A numeric value is outside the allowed range. |
 | `operation_failed` | The requested controller or persistent-storage action failed. |
 | `unknown_command` | The BLECommand transport received an unregistered command name. |
-| `packet_too_long` | The BLECommand transport discarded a packet above its fixed 256-byte limit. |
+| `packet_too_long` | Oversized or non-ASCII packet discarded through its terminator. |
+| `input_overflow` | Fixed input queue overflowed; queued input discarded and framing resynchronized. |
 
-BLECommand accepts packets up to 256 bytes, including the terminating semicolon, with up to 16 data fields.
+BLECommand accepts packets up to 256 bytes, including the terminating semicolon, with up to 16 data fields. Control bytes (including embedded NUL) are discarded through the next semicolon and currently use `packet_too_long` as the framing error.
+
+RX and NX notifications are ASCII streams split into chunks of at most 20 bytes, including at the default ATT MTU. Reassemble each stream through `;`; a notification can contain part of a reply. RX Read exposes the latest contiguous transmitted batch. Callbacks copy input to a fixed buffer; the control loop processes at most 128 input bytes per iteration. An overflow discards queued input and resynchronizes at the next semicolon. Reconnect clears incomplete commands and restarts advertising.
+
+`OK;` for `DefaultOn`, `PressureDeadzone`, and `CalibrationActive` acknowledges acceptance; persistence/calibration runs in the control loop. Failures are logged and disable operation. Only default-on, deadzone, and calibration are persisted. This transport does not provide authenticated pairing; nearby BLE clients and matching fixed-code RF transmitters remain trusted controllers.
 
 ## Pinout
 
@@ -153,17 +175,35 @@ Open the serial monitor, press remote buttons, and copy logged unknown codes int
 
 ## Build
 
+The toolchain is pinned to [pioarduino 55.03.39 (Arduino 3.3.9)](https://github.com/pioarduino/platform-espressif32/releases/tag/55.03.39), which provides the LEDC and task-watchdog APIs used here. Project builds enable `-Wall -Wextra -Werror`.
+
 ```powershell
 pio run
 ```
 
+Run the hardware-independent regression tests with Python and a C++17 `g++` compiler on PATH:
+
+```powershell
+python test/host/run.py
+```
+
+These tests compile the production sources against deterministic peripheral substitutes. They do not validate the physical sensor, valve, driver, RF timing, or BLE radio stack.
+
 ## Versioning
 
-This project uses semantic versioning. The current released version is `2.0.4`.
+This project uses semantic versioning. The current released version is `3.0.0`.
 
 When firmware behavior, BLE values, or user-facing documentation changes, update both the current version above and the newest changelog entry in this file. Keep changelog entries newest first.
 
 ## Changelog
+
+### 3.0.0 - 2026-10-21
+
+- Fixed fail-open shutdown, initialization gating, actuator ordering, output-error handling, and watchdog registration; prevent default-on restart after watchdog/software/brownout resets.
+- Enforce elapsed session and pumping budgets; add default-on `PumpTimeoutLatch` with an explicit opt-out that resets pumping time on each motor stop.
+- Repair current-mode preload, hysteresis restart duty, zero-target direction, adaptive arithmetic/history, and held-RF-button debounce.
+- Serialize BLE command execution in the control loop, bound input processing, clear stale packets at reconnect, reject overflow/control bytes, and split notifications for the minimum ATT MTU. Make `CurrentPressure` read only and constrain vacuum targets to `-1000..0` hPa (breaking protocol changes).
+- Validate ADC/NVS calibration and migrate old calibration records; pin the build platform and add firmware regression tests plus a hardware bench checklist.
 
 ### 2.0.4 - 2026-08-06
 

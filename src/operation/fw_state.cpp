@@ -16,6 +16,7 @@ static bool fwConfigApplyDefaults(FwConfig *config)
     }
     config->maxSessionSeconds = FW_DEFAULT_MAX_SESSION_SECONDS;
     config->maxPumpingSeconds = FW_DEFAULT_MAX_PUMPING_SECONDS;
+    config->pumpTimeoutLatch = true;
     config->mode = FW_MODE_MANUAL;
     config->pumpRemoteDisabled = false;
     config->valveRemoteDisabled = false;
@@ -41,7 +42,8 @@ bool fwStateInit(FwConfig *config, FwSession *session)
     if (!ok) {
         return false;
     }
-    session->pumpActive = config->defaultOn;
+    *session = {};
+    session->pumpActive = false;
     session->valveActive = false;
     session->temporaryPumpDisabled = false;
     session->currentSessionSeconds = 0UL;
@@ -76,9 +78,17 @@ bool fwConfigLoad(FwConfig *config)
     config->defaultOn = g_prefs.getBool("default_on", config->defaultOn);
     config->pressureDeadzoneHpa = g_prefs.getInt("deadzone", config->pressureDeadzoneHpa);
     config->dividerMultiplierX1000 = g_prefs.getInt("div_x1000", config->dividerMultiplierX1000);
-    config->calibrated = g_prefs.getBool("cal_ok", false);
+    config->calibrated = g_prefs.getBool("cal_ok", false)
+        && (g_prefs.getUInt("cal_rev", 0U) == 1U);
     config->savePending = false;
     g_prefs.end();
+    if ((config->pressureDeadzoneHpa < FW_MIN_PRESSURE_DEADZONE_HPA)
+        || (config->pressureDeadzoneHpa > FW_MAX_PRESSURE_DEADZONE_HPA)
+        || (config->dividerMultiplierX1000 < FW_MIN_DIVIDER_X1000)
+        || (config->dividerMultiplierX1000 > FW_MAX_DIVIDER_X1000)) {
+        Serial.println("NVS: invalid stored configuration, startup blocked");
+        return false;
+    }
     return true;
 }
 
@@ -95,10 +105,16 @@ bool fwConfigSave(const FwConfig *config)
         Serial.println("NVS: write namespace open failed");
         return false;
     }
-    ok = g_prefs.putBool("default_on", config->defaultOn) > 0U;
+    // Invalidate the calibration first; an interrupted multi-key save must not
+    // leave a new multiplier paired with an old valid flag.
+    ok = g_prefs.putBool("cal_ok", false) > 0U;
+    ok = (g_prefs.putBool("default_on", config->defaultOn) > 0U) && ok;
     ok = (g_prefs.putInt("deadzone", config->pressureDeadzoneHpa) > 0U) && ok;
     ok = (g_prefs.putInt("div_x1000", config->dividerMultiplierX1000) > 0U) && ok;
-    ok = (g_prefs.putBool("cal_ok", config->calibrated) > 0U) && ok;
+    ok = (g_prefs.putUInt("cal_rev", 1U) > 0U) && ok;
+    if (ok) {
+        ok = g_prefs.putBool("cal_ok", config->calibrated) > 0U;
+    }
     g_prefs.end();
     return ok;
 }
@@ -141,9 +157,17 @@ bool fwPressureCalibrationSave(FwConfig *config, int32_t dividerMultiplierX1000)
     if ((config == nullptr) || (dividerMultiplierX1000 <= 0L)) {
         return false;
     }
-    config->dividerMultiplierX1000 = dividerMultiplierX1000;
-    config->calibrated = true;
-    ok = fwConfigSave(config);
+    if ((dividerMultiplierX1000 < FW_MIN_DIVIDER_X1000)
+        || (dividerMultiplierX1000 > FW_MAX_DIVIDER_X1000)) {
+        return false;
+    }
+    FwConfig candidate = *config;
+    candidate.dividerMultiplierX1000 = dividerMultiplierX1000;
+    candidate.calibrated = true;
+    ok = fwConfigSave(&candidate);
+    if (ok) {
+        *config = candidate;
+    }
     return ok;
 }
 

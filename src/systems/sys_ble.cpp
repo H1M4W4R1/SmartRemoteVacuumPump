@@ -3,12 +3,15 @@
 #include <BluetoothCommandAPI.h>
 #include <assert.h>
 #include <limits.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include <operation/fw_config.h>
 #include <operation/fw_controller.h>
+#include <operation/fw_controller_time.h>
+#include <operation/fw_controller_common_adaptive.h>
 
 static FwConfig *g_config = nullptr;
 static FwSession *g_session = nullptr;
@@ -178,8 +181,9 @@ static bool bleParseInt32(const char *text, int32_t *value)
     if ((text == nullptr) || (value == nullptr) || (strlen(text) >= 16U)) {
         return false;
     }
+    errno = 0;
     parsed = strtol(text, &end, 10);
-    if ((end == text) || (end == nullptr) || (*end != '\0') || (parsed < INT32_MIN) || (parsed > INT32_MAX)) {
+    if ((errno == ERANGE) || (end == text) || (end == nullptr) || (*end != '\0') || (parsed < INT32_MIN) || (parsed > INT32_MAX)) {
         return false;
     }
     *value = (int32_t)parsed;
@@ -217,9 +221,15 @@ static bool bleSetMode(FwMode mode)
     if ((g_config == nullptr) || (g_session == nullptr) || (mode > FW_MODE_CURRENT_ADAPTIVE)) {
         return false;
     }
+    ok = fwControllerSetPump(g_session, false, true);
+    if (!ok) { return false; }
+    g_session->currentPreloadActive = false;
+    g_session->currentHoldPressureValid = false;
+    fwControllerCommonAdaptiveInvalidate();
     g_config->mode = mode;
     if (((mode == FW_MODE_CURRENT_HYSTERESIS) || (mode == FW_MODE_CURRENT_ADAPTIVE)) && !g_session->pumpActive) {
         ok = fwControllerCaptureCurrentPressure(g_session);
+        g_session->temporaryPumpDisabled = !ok;
     }
     return ok;
 }
@@ -231,7 +241,7 @@ static void bleMode(const char *const *data)
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReply("Mode", fwModeToText(g_config->mode));
+        if (!bleReply("Mode", fwModeToText(g_config->mode))) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !fwModeFromText(data[0], &mode)) {
@@ -253,7 +263,7 @@ static void blePump(const char *const *data)
     assert(data != nullptr);
     assert(g_session != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyBool("Pump", g_session->pumpActive);
+        if (!bleReplyBool("Pump", g_session->pumpActive)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseBool(data[0], &value)) {
@@ -275,14 +285,14 @@ static void bleValve(const char *const *data)
     assert(data != nullptr);
     assert(g_session != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyBool("Valve", g_session->valveActive);
+        if (!bleReplyBool("Valve", g_session->valveActive)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseBool(data[0], &value)) {
         bleSendError("invalid_value");
         return;
     }
-    ok = fwControllerSetValve(g_session, value);
+    ok = fwControllerSetValve(g_config, g_session, value);
     if (!ok) {
         bleSendError("operation_failed");
         return;
@@ -292,19 +302,15 @@ static void bleValve(const char *const *data)
 
 static void bleCurrentPressure(const char *const *data)
 {
-    int32_t value = 0L;
     assert(data != nullptr);
     assert(g_session != nullptr);
-    if (bleHasNoData(data)) {
-        (void)bleReplyInt("CurrentPressure", g_session->currentPressureHpa);
+    if (!bleHasNoData(data)) {
+        bleSendError("invalid_arguments");
         return;
     }
-    if (!bleHasOneData(data) || !bleParseInt32(data[0], &value)) {
-        bleSendError("invalid_value");
-        return;
+    if (!bleReplyInt("CurrentPressure", g_session->currentPressureHpa)) {
+        Serial.println("BLE: reply queue full");
     }
-    g_session->currentPressureHpa = value;
-    bleSendOk();
 }
 
 static void bleSessionTime(const char *const *data)
@@ -315,7 +321,7 @@ static void bleSessionTime(const char *const *data)
         bleSendError("invalid_arguments");
         return;
     }
-    (void)bleReplyUint("SessionTime", g_session->currentSessionSeconds);
+    if (!bleReplyUint("SessionTime", g_session->currentSessionSeconds)) { Serial.println("BLE: reply queue full"); }
 }
 
 static void blePumpTime(const char *const *data)
@@ -326,7 +332,7 @@ static void blePumpTime(const char *const *data)
         bleSendError("invalid_arguments");
         return;
     }
-    (void)bleReplyUint("PumpTime", g_session->currentPumpingSeconds);
+    if (!bleReplyUint("PumpTime", g_session->currentPumpingSeconds)) { Serial.println("BLE: reply queue full"); }
 }
 
 static void bleLastSessionTime(const char *const *data)
@@ -337,7 +343,7 @@ static void bleLastSessionTime(const char *const *data)
         bleSendError("invalid_arguments");
         return;
     }
-    (void)bleReplyUint("LastSessionTime", g_session->lastSessionSeconds);
+    if (!bleReplyUint("LastSessionTime", g_session->lastSessionSeconds)) { Serial.println("BLE: reply queue full"); }
 }
 
 static void bleTotalSessionTime(const char *const *data)
@@ -348,7 +354,7 @@ static void bleTotalSessionTime(const char *const *data)
         bleSendError("invalid_arguments");
         return;
     }
-    (void)bleReplyUint("TotalSessionTime", g_session->totalSessionSeconds);
+    if (!bleReplyUint("TotalSessionTime", g_session->totalSessionSeconds)) { Serial.println("BLE: reply queue full"); }
 }
 
 static void bleMinimumPressure(const char *const *data)
@@ -359,7 +365,7 @@ static void bleMinimumPressure(const char *const *data)
         bleSendError("invalid_arguments");
         return;
     }
-    (void)bleReplyInt("MinimumPressure", g_session->minPressureHpa);
+    if (!bleReplyInt("MinimumPressure", g_session->minPressureHpa)) { Serial.println("BLE: reply queue full"); }
 }
 
 static void bleMaximumPressure(const char *const *data)
@@ -370,7 +376,7 @@ static void bleMaximumPressure(const char *const *data)
         bleSendError("invalid_arguments");
         return;
     }
-    (void)bleReplyInt("MaximumPressure", g_session->maxPressureHpa);
+    if (!bleReplyInt("MaximumPressure", g_session->maxPressureHpa)) { Serial.println("BLE: reply queue full"); }
 }
 
 static void bleMaxSession(const char *const *data)
@@ -379,7 +385,7 @@ static void bleMaxSession(const char *const *data)
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyUint("MaxSession", g_config->maxSessionSeconds);
+        if (!bleReplyUint("MaxSession", g_config->maxSessionSeconds)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseInt32(data[0], &value) || (value < 0L)) {
@@ -396,7 +402,7 @@ static void bleMaxPumping(const char *const *data)
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyUint("MaxPumping", g_config->maxPumpingSeconds);
+        if (!bleReplyUint("MaxPumping", g_config->maxPumpingSeconds)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseInt32(data[0], &value) || (value < 0L)) {
@@ -407,13 +413,38 @@ static void bleMaxPumping(const char *const *data)
     bleSendOk();
 }
 
+static void blePumpTimeoutLatch(const char *const *data)
+{
+    bool value = true;
+    assert(data != nullptr);
+    assert(g_config != nullptr);
+    if (bleHasNoData(data)) {
+        if (!bleReplyBool("PumpTimeoutLatch", g_config->pumpTimeoutLatch)) {
+            Serial.println("BLE: reply queue full");
+        }
+        return;
+    }
+    if (!bleHasOneData(data) || !bleParseBool(data[0], &value)) {
+        bleSendError("invalid_value");
+        return;
+    }
+    g_config->pumpTimeoutLatch = value;
+    if (!value && !g_session->pumpActive) {
+        if (g_session->pumpLimitReached) {
+            g_session->temporaryPumpDisabled = false;
+        }
+        fwControllerTimeResetPump(g_session);
+    }
+    bleSendOk();
+}
+
 static void blePumpRemoteDisabled(const char *const *data)
 {
     bool value = false;
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyBool("PumpRemoteDisabled", g_config->pumpRemoteDisabled);
+        if (!bleReplyBool("PumpRemoteDisabled", g_config->pumpRemoteDisabled)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseBool(data[0], &value)) {
@@ -430,7 +461,7 @@ static void bleValveRemoteDisabled(const char *const *data)
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyBool("ValveRemoteDisabled", g_config->valveRemoteDisabled);
+        if (!bleReplyBool("ValveRemoteDisabled", g_config->valveRemoteDisabled)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseBool(data[0], &value)) {
@@ -447,11 +478,15 @@ static void bleTargetPressure(const char *const *data)
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyInt("TargetPressure", g_config->targetPressureHpa);
+        if (!bleReplyInt("TargetPressure", g_config->targetPressureHpa)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseInt32(data[0], &value)) {
         bleSendError("invalid_value");
+        return;
+    }
+    if ((value < FW_MIN_TARGET_HPA) || (value > FW_MAX_TARGET_HPA)) {
+        bleSendError("out_of_range");
         return;
     }
     g_config->targetPressureHpa = value;
@@ -465,7 +500,7 @@ static void bleDefaultOn(const char *const *data)
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyBool("DefaultOn", g_config->defaultOn);
+        if (!bleReplyBool("DefaultOn", g_config->defaultOn)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseBool(data[0], &value)) {
@@ -487,11 +522,15 @@ static void bleCalibrationActive(const char *const *data)
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyBool("CalibrationActive", g_config->calibrationActive);
+        if (!bleReplyBool("CalibrationActive", g_config->calibrationActive)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseBool(data[0], &value)) {
         bleSendError("invalid_value");
+        return;
+    }
+    if (value && !fwControllerSetValve(g_config, g_session, false)) {
+        bleSendError("operation_failed");
         return;
     }
     g_config->calibrationActive = value;
@@ -505,7 +544,7 @@ static void blePressureDeadzone(const char *const *data)
     assert(data != nullptr);
     assert(g_config != nullptr);
     if (bleHasNoData(data)) {
-        (void)bleReplyInt("PressureDeadzone", g_config->pressureDeadzoneHpa);
+        if (!bleReplyInt("PressureDeadzone", g_config->pressureDeadzoneHpa)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseInt32(data[0], &value)
@@ -551,6 +590,7 @@ static bool bleRegisterCommands(void)
     ok = bleRegister("MaximumPressure", bleMaximumPressure) && ok;
     ok = bleRegister("MaxSession", bleMaxSession) && ok;
     ok = bleRegister("MaxPumping", bleMaxPumping) && ok;
+    ok = bleRegister("PumpTimeoutLatch", blePumpTimeoutLatch) && ok;
     ok = bleRegister("PumpRemoteDisabled", blePumpRemoteDisabled) && ok;
     ok = bleRegister("ValveRemoteDisabled", bleValveRemoteDisabled) && ok;
     ok = bleRegister("TargetPressure", bleTargetPressure) && ok;

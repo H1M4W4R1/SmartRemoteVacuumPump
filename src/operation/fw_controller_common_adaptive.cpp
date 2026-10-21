@@ -13,18 +13,22 @@ static int32_t g_adaptiveLeakX1000 = 0L;
 static FwMode g_adaptiveLastMode = FW_MODE_MANUAL;
 static int32_t g_adaptiveLastTargetHpa = 0L;
 
+void fwControllerCommonAdaptiveInvalidate(void)
+{
+    assert(FW_ADAPTIVE_RESPONSE_START_X1000 >= FW_ADAPTIVE_RESPONSE_MIN_X1000);
+    assert(FW_ADAPTIVE_PID_MAX_INTEGRAL_HPA_MS > 0L);
+    g_adaptiveLastMs = 0U;
+    g_adaptiveIntegralHpaMs = 0L;
+}
+
 static int32_t fwControllerAdaptiveError(const FwConfig *config, int32_t pressureHpa, int32_t targetHpa)
 {
-    int32_t sign = 1L;
     assert(config != nullptr);
     assert(pressureHpa < 2000L);
     if (config == nullptr) {
         return 0L;
     }
-    if (targetHpa < 0L) {
-        sign = -1L;
-    }
-    return sign * (targetHpa - pressureHpa);
+    return pressureHpa - targetHpa;
 }
 
 static bool fwControllerAdaptiveReset(const FwConfig *config, int32_t pressureHpa, int32_t targetHpa)
@@ -48,7 +52,7 @@ static bool fwControllerAdaptiveRefresh(const FwConfig *config, int32_t pressure
 {
     bool changed = false;
     assert(config != nullptr);
-    assert(config->mode <= FW_MODE_CURRENT_ADAPTIVE);
+    assert((config == nullptr) || (config->mode <= FW_MODE_CURRENT_ADAPTIVE));
     if (config == nullptr) {
         return false;
     }
@@ -77,7 +81,8 @@ static bool fwControllerAdaptiveCalibrate(const FwConfig *config, const FwSessio
     errorRateX1000 *= 1000L;
     pumpDutyX1000 = fwControllerCommonPumpDutyX1000();
     if (session->pumpActive && (pumpDutyX1000 > 0L) && (errorRateX1000 > 0L)) {
-        responseX1000 = (errorRateX1000 * 1000L) / pumpDutyX1000;
+        const int64_t response = ((int64_t)errorRateX1000 * 1000L) / pumpDutyX1000;
+        responseX1000 = (int32_t)(response > 200000L ? 200000L : response);
         responseX1000 = ((g_adaptiveResponseX1000 * 7L) + responseX1000) / 8L;
         g_adaptiveResponseX1000 = fwControllerCommonClampInt32(responseX1000,
             FW_ADAPTIVE_RESPONSE_MIN_X1000, 200000L);
@@ -157,12 +162,14 @@ static bool fwControllerAdaptivePollAt(FwConfig *config, FwSession *session, int
     }
     ok = fwControllerCommonHoldIfValveUnlocked(session);
     if (!ok || !session->valveActive) {
+        g_adaptiveLastMs = 0U;
         return ok;
     }
     ok = fwControllerAdaptiveRefresh(config, pressureHpa, targetHpa);
     if (!ok) {
         return false;
     }
+    nowMs = millis();
     elapsedMs = nowMs - g_adaptiveLastMs;
     elapsedMs = (elapsedMs == 0UL) ? 1UL : elapsedMs;
     elapsedMs = (elapsedMs > 1000UL) ? 1000UL : elapsedMs;

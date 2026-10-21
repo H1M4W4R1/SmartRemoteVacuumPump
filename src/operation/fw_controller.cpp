@@ -3,11 +3,12 @@
 #include <assert.h>
 
 #include <operation/fw_controller_common.h>
+#include <operation/fw_controller_common_adaptive.h>
 #include <operation/fw_controller_modes.h>
+#include <operation/fw_controller_time.h>
+#include <operation/fw_config.h>
 #include <systems/sys_pressure.h>
 
-static uint32_t g_lastTickMs = 0UL;
-static uint32_t g_secondAccumulatorMs = 0UL;
 
 static bool fwControllerModeIsCurrent(FwMode mode)
 {
@@ -27,9 +28,11 @@ bool fwControllerCaptureCurrentPressure(FwSession *session)
 {
     assert(session != nullptr);
     assert((session == nullptr) || (session->currentPressureHpa > -2000L));
-    if (session == nullptr) {
+    if ((session == nullptr) || !session->pressureValid || session->faultLatched) {
         return false;
     }
+    fwControllerCommonAdaptiveInvalidate();
+    session->currentPreloadActive = false;
     session->currentHoldPressureHpa = session->currentPressureHpa;
     session->currentHoldPressureValid = true;
     Serial.printf("CTRL: current hold captured pressure_hPa=%ld\n", session->currentHoldPressureHpa);
@@ -42,6 +45,9 @@ bool fwControllerSetPump(FwSession *session, bool active, bool manual)
     assert(session != nullptr);
     assert((active == true) || (active == false));
     if (session == nullptr) {
+        return false;
+    }
+    if (active && (session->faultLatched || !session->pressureValid || session->pumpLimitReached)) {
         return false;
     }
     session->pumpActive = active;
@@ -68,30 +74,53 @@ bool fwControllerSetPumpCommand(const FwConfig *config, FwSession *session, bool
     if ((config == nullptr) || (session == nullptr)) {
         return false;
     }
+    fwControllerTimeAccount(session);
+    fwControllerCommonAdaptiveInvalidate();
+    if (active && (config->calibrationActive || session->faultLatched || !session->pressureValid
+        || session->pumpLimitReached || (session->currentSessionSeconds >= config->maxSessionSeconds)
+        || (session->currentPumpingSeconds >= config->maxPumpingSeconds))) {
+        return false;
+    }
     if (fwControllerModeIsCurrent(config->mode) && !active) {
+        session->temporaryPumpDisabled = false;
         ok = fwControllerCaptureCurrentPressure(session);
         ok = fwControllerSetPump(session, false, false) && ok;
         return ok;
     }
     if ((config->mode != FW_MODE_MANUAL) && active && !session->valveActive) {
         Serial.println("CTRL: pump start blocked, valve unlocked");
-        return fwControllerSetPump(session, false, false);
+        return false;
+    }
+    if (active && (config->mode == FW_MODE_MANUAL)) {
+        session->valveActive = true;
+    }
+    if (fwControllerModeIsCurrent(config->mode)) {
+        session->currentPreloadActive = active;
     }
     return fwControllerSetPump(session, active, true);
 }
 
-bool fwControllerSetValve(FwSession *session, bool active)
+bool fwControllerSetValve(const FwConfig *config, FwSession *session, bool active)
 {
     bool ok = false;
     assert(session != nullptr);
     assert((active == true) || (active == false));
-    if (session == nullptr) {
+    if ((config == nullptr) || (session == nullptr)) {
+        return false;
+    }
+    fwControllerTimeAccount(session);
+    fwControllerCommonAdaptiveInvalidate();
+    if (active && (config->calibrationActive || session->faultLatched || !session->pressureValid
+        || (session->currentSessionSeconds >= config->maxSessionSeconds))) {
         return false;
     }
     session->valveActive = active;
+    if (!active) {
+        session->currentPreloadActive = false;
+        session->currentHoldPressureValid = false;
+    }
     if (!active && session->pumpActive) {
         session->pumpActive = false;
-        session->currentPumpingSeconds = 0UL;
         ok = fwControllerCommonSetPumpDutyX1000(0L);
         if (!ok) {
             return false;
@@ -151,53 +180,21 @@ static bool fwControllerAutomatic(FwConfig *config, FwSession *session, int32_t 
     return true;
 }
 
-static bool fwControllerTickSecond(const FwConfig *config, FwSession *session)
+static bool fwControllerCheckLimits(const FwConfig *config, FwSession *session)
 {
-    bool active = false;
     assert(config != nullptr);
     assert(session != nullptr);
     if ((config == nullptr) || (session == nullptr)) {
         return false;
     }
-    active = session->pumpActive || session->valveActive;
-    if (!active && (session->currentSessionSeconds > 0UL)) {
-        session->lastSessionSeconds = session->currentSessionSeconds;
-        session->currentSessionSeconds = 0UL;
-        session->currentPumpingSeconds = 0UL;
-        return true;
-    }
-    if (!active) {
-        return true;
-    }
-    session->currentSessionSeconds++;
-    session->totalSessionSeconds++;
-    if (session->pumpActive) {
-        session->currentPumpingSeconds++;
-    }
-    if (session->currentSessionSeconds >= config->maxSessionSeconds) {
+    fwControllerTimeAccount(session);
+    if (session->currentSessionSeconds >= config->maxSessionSeconds && config->maxSessionSeconds > 0) {
         return fwControllerCommonShutdown(session, "max session time");
     }
-    if (session->currentPumpingSeconds >= config->maxPumpingSeconds) {
-        return fwControllerSetPump(session, false, false);
-    }
-    return true;
-}
-
-static bool fwControllerUpdateTime(const FwConfig *config, FwSession *session)
-{
-    uint32_t nowMs = millis();
-    uint32_t elapsedMs = 0UL;
-    assert(config != nullptr);
-    assert(session != nullptr);
-    if ((config == nullptr) || (session == nullptr)) {
-        return false;
-    }
-    elapsedMs = nowMs - g_lastTickMs;
-    g_lastTickMs = nowMs;
-    g_secondAccumulatorMs += elapsedMs;
-    if (g_secondAccumulatorMs >= 1000UL) {
-        g_secondAccumulatorMs -= 1000UL;
-        return fwControllerTickSecond(config, session);
+    if (session->currentPumpingSeconds >= config->maxPumpingSeconds && config->maxPumpingSeconds > 0) {
+        session->pumpLimitReached = config->pumpTimeoutLatch;
+        session->currentPreloadActive = false;
+        return fwControllerSetPump(session, false, config->pumpTimeoutLatch);
     }
     return true;
 }
@@ -232,7 +229,6 @@ bool fwControllerHandleRf(FwConfig *config, FwSession *session, SysRfButton butt
             return ok;
         }
         if (config->mode == FW_MODE_MANUAL) {
-            session->valveActive = true;
             Serial.println("RF: button A accepted, pump start and valve lock");
         } else {
             Serial.println("RF: button A accepted, pump start");
@@ -240,7 +236,7 @@ bool fwControllerHandleRf(FwConfig *config, FwSession *session, SysRfButton butt
         ok = fwControllerSetPumpCommand(config, session, true);
     }
     if ((button == SYS_RF_BUTTON_B) && !config->valveRemoteDisabled) {
-        ok = fwControllerSetValve(session, !session->valveActive) && ok;
+        ok = fwControllerSetValve(config, session, !session->valveActive) && ok;
         Serial.println("RF: button B accepted, valve toggle");
     }
     if ((button != SYS_RF_BUTTON_NONE) && !ok) {
@@ -257,13 +253,11 @@ bool fwControllerRunCalibration(FwConfig *config, FwSession *session)
     if ((config == nullptr) || (session == nullptr)) {
         return false;
     }
-    session->pumpActive = false;
-    session->valveActive = false;
-    ok = fwControllerCommonApplyOutputs(session);
+    ok = fwControllerCommonShutdown(session, "calibration");
     if (!ok) {
         return false;
     }
-    delay(250);
+    delay(2000);
     ok = sysPressureCalibrate(config);
     config->calibrationActive = false;
     return ok;
@@ -277,12 +271,13 @@ bool fwControllerInit(FwConfig *config, FwSession *session)
     if ((config == nullptr) || (session == nullptr)) {
         return false;
     }
-    g_lastTickMs = millis();
+    fwControllerTimeInit(config);
     if (!config->calibrated) {
         Serial.println("CTRL: no calibration found, auto-calibrating with valve open");
         ok = fwControllerRunCalibration(config, session);
         if (!ok) {
-            Serial.println("CTRL: auto-calibration failed, using default divider");
+            Serial.println("CTRL: auto-calibration failed, startup blocked");
+            return false;
         }
     }
     return fwControllerCommonApplyOutputs(session);
@@ -298,17 +293,38 @@ bool fwControllerPoll(FwConfig *config, FwSession *session)
     if ((config == nullptr) || (session == nullptr)) {
         return false;
     }
+    if (session->faultLatched) {
+        if (!fwControllerCommonShutdown(session, "fault latched")) {
+            Serial.println("CTRL: shutdown output failure");
+        }
+        return false;
+    }
+    if (config->calibrationActive) {
+        ok = fwControllerRunCalibration(config, session);
+        if (!ok) {
+            session->faultLatched = true;
+            return false;
+        }
+    }
     ok = sysPressureReadHpa(config, &pressureHpa, &adcMv);
+    session->pressureValid = ok;
     if (!ok) {
-        return ok; // Invalid pressure read
+        session->faultLatched = true;
+        const bool stopped = fwControllerCommonShutdown(session, "invalid pressure sensor");
+        if (!stopped) { Serial.println("CTRL: shutdown output failure"); }
+        return false;
     }
     ok = fwControllerUpdatePressureStats(session, pressureHpa);
-    if (ok && (config->mode != FW_MODE_MANUAL)) {
-        ok = fwControllerAutomatic(config, session, pressureHpa);
+    fwControllerTimeAccount(session);
+    const bool limitReached = (session->currentSessionSeconds >= config->maxSessionSeconds)
+        || (session->currentPumpingSeconds >= config->maxPumpingSeconds);
+    ok = fwControllerCheckLimits(config, session) && ok;
+    if (ok && !limitReached && !session->pumpLimitReached && (config->mode != FW_MODE_MANUAL)) {
+        if (session->currentPreloadActive && session->valveActive) {
+            ok = fwControllerSetPump(session, true, false);
+        } else {
+            ok = fwControllerAutomatic(config, session, pressureHpa);
+        }
     }
-    if (ok && config->calibrationActive) {
-        ok = fwControllerRunCalibration(config, session);
-    }
-    ok = fwControllerUpdateTime(config, session) && ok;
     return ok;
 }

@@ -33,6 +33,13 @@ bool sysWatchdogInit(void)
         Serial.printf("WDT: configure failed err=%d\n", (int)result);
         return false;
     }
-    Serial.printf("WDT: task watchdog timeout=%lu ms\n", FW_TASK_WATCHDOG_TIMEOUT_MS);
-    return true;
+    result = esp_task_wdt_add(nullptr);
+    return (result == ESP_OK);
+}
+
+bool sysWatchdogFeed(void)
+{
+    assert(FW_TASK_WATCHDOG_TIMEOUT_MS >= 5000UL);
+    assert(FW_LOOP_PERIOD_MS < FW_TASK_WATCHDOG_TIMEOUT_MS);
+    return esp_task_wdt_reset() == ESP_OK;
 }

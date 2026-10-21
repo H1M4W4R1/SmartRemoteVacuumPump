@@ -9,8 +9,7 @@
 9. The use of pointers must be restricted. Specifically, no more than one level of dereference should be used. Pointer dereference operations may not be hidden in macro definitions or inside typedef declarations.
 10. All code must be compiled, from the first day of development, with all compiler warnings enabled. All code must compile without warnings.
 11. Use `sys_xxx` for system peripheral-related files (e.g. BLE or RF) and `fw_xxx` for firmware-only related files (e.g. session handling)
-12. Use `bleid` for generating BluetoothLE UUIDs (help command is available)
+12. Version tracking starts at `1.0.1`. For every user-facing firmware, BLE, or documentation change, automatically update `README.MD` current version and changelog using semantic versioning unless the user specifies an exact version. Keep changelog entries newest first.
 13. Ensure BLE devices are re-advertised after disconnected.
 14. Author: H1M4W4R1
 15. Folders: `drivers/` - for peripheral-related code, `systems/` for low-level systems `operation/` for user-level handling (HMI expect UI), `ui/` for user interface
-16. Version tracking starts at `1.0.1`. For every user-facing firmware, BLE, or documentation change, automatically update `README.MD` current version and changelog using semantic versioning unless the user specifies an exact version. Keep changelog entries newest first.

@@ -6,8 +6,19 @@
 #include "BluetoothCommandAPI.h"
 
 #include <ctype.h>
+#include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <freertos/FreeRTOS.h>
+
+// Callbacks only copy input. Parsing, commands and reply buffers belong to loop().
+static portMUX_TYPE ingress_mux = portMUX_INITIALIZER_UNLOCKED;
+static uint8_t ingress_buffer[1024] = {};
+static size_t ingress_length = 0U;
+static bool ingress_overflow = false;
+static uint32_t connection_generation = 0U;
+static bool advertising_pending = false;
+static uint32_t processed_generation = 0U;
 
 static const char *const tx_description = "TX Command Input";
 static const char *const rx_description = "RX Command Output";
@@ -21,7 +32,9 @@ static void send_protocol_error(const char *error_type)
 {
     const char *const data[] = {error_type};
     const bluetooth_command_result_t result = BluetoothCommandAPI::send("ERR", data, 1u);
-    (void)result;
+    if (result != bluetooth_command_result_ok) {
+        Serial.println("BLE: protocol error reply unavailable");
+    }
 }
 
 static bool strings_equal_ignore_case(const char *left, const char *right)
@@ -30,8 +43,11 @@ static bool strings_equal_ignore_case(const char *left, const char *right)
     {
         return false;
     }
-    while ((*left != '\0') && (*right != '\0'))
+    for (size_t index = 0U; index < BLUETOOTH_COMMAND_API_MAX_PACKET_LENGTH; ++index)
     {
+        if ((*left == '\0') || (*right == '\0')) {
+            return *left == *right;
+        }
         if (tolower(static_cast<unsigned char>(*left)) != tolower(static_cast<unsigned char>(*right)))
         {
             return false;
@@ -39,11 +55,13 @@ static bool strings_equal_ignore_case(const char *left, const char *right)
         ++left;
         ++right;
     }
-    return (*left == '\0') && (*right == '\0');
+    return false;
 }
 
 static void add_user_description(BLECharacteristic *characteristic, const char *description)
 {
+    assert(characteristic != NULL);
+    assert(description != NULL);
     BLEDescriptor *const descriptor = new BLEDescriptor(BLEUUID(characteristic_user_description_uuid));
     descriptor->setValue(description);
     characteristic->addDescriptor(descriptor);
@@ -51,6 +69,8 @@ static void add_user_description(BLECharacteristic *characteristic, const char *
 
 static void add_client_configuration(BLECharacteristic *characteristic)
 {
+    assert(characteristic != NULL);
+    assert(characteristic_user_description_uuid == 0x2901U);
     BLE2902 *const descriptor = new BLE2902();
     characteristic->addDescriptor(descriptor);
 }
@@ -79,7 +99,7 @@ size_t BluetoothCommandAPI::_rx_transmit_length = 0u;
 size_t BluetoothCommandAPI::_nx_transmit_length = 0u;
 uint32_t BluetoothCommandAPI::_last_transmit_ms = 0u;
 uint32_t BluetoothCommandAPI::_transmit_interval_ms = 1000u / BLUETOOTH_COMMAND_API_DEFAULT_TRANSMIT_RATE_HZ;
-bool BluetoothCommandAPI::_is_connected = false;
+std::atomic<bool> BluetoothCommandAPI::_is_connected(false);
 bool BluetoothCommandAPI::_is_discarding_packet = false;
 
 BluetoothCommandAPI::BluetoothCommandAPI()
@@ -165,12 +185,17 @@ bluetooth_command_result_t BluetoothCommandAPI::begin(
     clear_transmit_buffers();
     _last_transmit_ms = millis();
     service->start();
+    BLEAdvertising *const advertising = BLEDevice::getAdvertising();
+    if (advertising == NULL) { return bluetooth_command_result_not_started; }
+    advertising->addServiceUUID(service_uuid);
     restart_advertising();
     return bluetooth_command_result_ok;
 }
 
 bluetooth_command_result_t BluetoothCommandAPI::register_command(const char *name, bluetooth_command_handler_t handler)
 {
+    assert(_command_count <= BLUETOOTH_COMMAND_API_MAX_COMMANDS);
+    assert(BLUETOOTH_COMMAND_API_MAX_COMMANDS > 0U);
     if ((name == NULL) || (*name == '\0') || (handler == NULL))
     {
         return bluetooth_command_result_invalid_argument;
@@ -187,19 +212,53 @@ bluetooth_command_result_t BluetoothCommandAPI::register_command(const char *nam
 
 bluetooth_command_result_t BluetoothCommandAPI::send(const char *command, const char *const *data, size_t data_count)
 {
+    assert(_rx_transmit_length <= sizeof(_rx_transmit_buffer));
+    assert(BLUETOOTH_COMMAND_API_MAX_PACKET_LENGTH <= BLUETOOTH_COMMAND_API_MAX_TRANSMIT_BUFFER_LENGTH);
     return queue_command(_rx_characteristic, _rx_transmit_buffer, &_rx_transmit_length, command, data, data_count);
 }
 
 bluetooth_command_result_t BluetoothCommandAPI::notify(const char *command, const char *const *data, size_t data_count)
 {
+    assert(_nx_transmit_length <= sizeof(_nx_transmit_buffer));
+    assert(BLUETOOTH_COMMAND_API_MAX_PACKET_LENGTH <= BLUETOOTH_COMMAND_API_MAX_TRANSMIT_BUFFER_LENGTH);
     return queue_command(_nx_characteristic, _nx_transmit_buffer, &_nx_transmit_length, command, data, data_count);
 }
 
 void BluetoothCommandAPI::loop()
 {
+    assert(_packet_length < sizeof(_packet_buffer));
+    uint8_t input[128] = {};
+    portENTER_CRITICAL(&ingress_mux);
+    assert(ingress_length <= sizeof(ingress_buffer));
+    const size_t length = ingress_length > sizeof(input) ? sizeof(input) : ingress_length;
+    const bool overflow = ingress_overflow;
+    const uint32_t generation = connection_generation;
+    const bool advertise = advertising_pending;
+    memcpy(input, ingress_buffer, length);
+    ingress_length -= length;
+    memmove(ingress_buffer, ingress_buffer + length, ingress_length);
+    ingress_overflow = false;
+    advertising_pending = false;
+    portEXIT_CRITICAL(&ingress_mux);
+    if (generation != processed_generation) {
+        clear_transmit_buffers();
+        _packet_length = 0U;
+        _is_discarding_packet = false;
+        processed_generation = generation;
+    }
+    if (advertise && !_is_connected) {
+        restart_advertising();
+    }
+    if (!_is_connected) { return; }
+    if (overflow) {
+        _packet_length = 0U;
+        _is_discarding_packet = true;
+        send_protocol_error("input_overflow");
+    } else {
+        consume_tx_data(input, length);
+    }
     const uint32_t current_time_ms = millis();
-    if (!_is_connected || ((current_time_ms - _last_transmit_ms) < _transmit_interval_ms))
-    {
+    if ((current_time_ms - _last_transmit_ms) < _transmit_interval_ms) {
         return;
     }
     transmit_buffer(_rx_characteristic, _rx_transmit_buffer, &_rx_transmit_length);
@@ -209,6 +268,8 @@ void BluetoothCommandAPI::loop()
 
 bluetooth_command_result_t BluetoothCommandAPI::set_transmit_rate_hz(uint16_t transmit_rate_hz)
 {
+    assert(_transmit_interval_ms > 0U);
+    assert(_transmit_interval_ms <= 1000U);
     if ((transmit_rate_hz == 0u) || (transmit_rate_hz > 1000u))
     {
         return bluetooth_command_result_invalid_argument;
@@ -219,6 +280,8 @@ bluetooth_command_result_t BluetoothCommandAPI::set_transmit_rate_hz(uint16_t tr
 
 bool BluetoothCommandAPI::is_connected()
 {
+    assert(_server != NULL);
+    assert(_tx_characteristic != NULL);
     return _is_connected;
 }
 
@@ -226,11 +289,12 @@ bluetooth_command_result_t BluetoothCommandAPI::queue_command(
     BLECharacteristic *characteristic, char *transmit_buffer, size_t *transmit_length,
     const char *command, const char *const *data, size_t data_count)
 {
-    char packet[BLUETOOTH_COMMAND_API_MAX_PACKET_LENGTH] = {};
+    char packet[BLUETOOTH_COMMAND_API_MAX_PACKET_LENGTH + 1U] = {};
     int write_result = 0;
     size_t packet_length = 0u;
     if ((characteristic == NULL) || (transmit_buffer == NULL) || (transmit_length == NULL) || (command == NULL)
-        || (*command == '\0') || ((data_count > 0u) && (data == NULL)))
+        || (*command == '\0') || (data_count > BLUETOOTH_COMMAND_API_MAX_DATA_FIELDS)
+        || ((data_count > 0u) && (data == NULL)))
     {
         return bluetooth_command_result_invalid_argument;
     }
@@ -244,7 +308,7 @@ bluetooth_command_result_t BluetoothCommandAPI::queue_command(
         return bluetooth_command_result_packet_too_long;
     }
     packet_length = static_cast<size_t>(write_result);
-    for (size_t index = 0u; index < data_count; ++index)
+    for (size_t index = 0u; (index < BLUETOOTH_COMMAND_API_MAX_DATA_FIELDS) && (index < data_count); ++index)
     {
         if (data[index] == NULL)
         {
@@ -273,24 +337,43 @@ bluetooth_command_result_t BluetoothCommandAPI::queue_command(
 
 void BluetoothCommandAPI::transmit_buffer(BLECharacteristic *characteristic, char *buffer, size_t *buffer_length)
 {
+    assert(buffer_length != NULL);
+    assert((buffer_length == NULL) || (*buffer_length <= BLUETOOTH_COMMAND_API_MAX_TRANSMIT_BUFFER_LENGTH));
     if ((characteristic == NULL) || (buffer == NULL) || (buffer_length == NULL) || (*buffer_length == 0u))
     {
         return;
     }
-    characteristic->setValue(reinterpret_cast<uint8_t *>(buffer), *buffer_length);
-    characteristic->notify();
-    *buffer_length = 0u;
+    // Twenty bytes fit even the minimum ATT MTU (23); clients reassemble the stream.
+    size_t sent = 0U;
+    for (size_t chunk = 0U; (chunk < 8U) && (sent < *buffer_length); ++chunk) {
+        const size_t remaining = *buffer_length - sent;
+        const size_t length = (remaining > 20U) ? 20U : remaining;
+        characteristic->setValue(reinterpret_cast<uint8_t *>(buffer + sent), length);
+        characteristic->notify();
+        sent += length;
+    }
+    // Preserve a complete contiguous batch for the RX Read property as well.
+    characteristic->setValue(reinterpret_cast<uint8_t *>(buffer), sent);
+    *buffer_length -= sent;
+    memmove(buffer, buffer + sent, *buffer_length);
 }
 
 void BluetoothCommandAPI::consume_tx_data(const uint8_t *data, size_t data_length)
 {
-    if (data == NULL)
+    assert(_packet_length < sizeof(_packet_buffer));
+    assert(data_length <= sizeof(ingress_buffer));
+    if ((data == NULL) || (data_length > sizeof(ingress_buffer)))
     {
         return;
     }
-    for (size_t index = 0u; index < data_length; ++index)
+    for (size_t index = 0u; (index < sizeof(ingress_buffer)) && (index < data_length); ++index)
     {
         const char character = static_cast<char>(data[index]);
+        if ((static_cast<unsigned char>(character) < 32U)
+            || (static_cast<unsigned char>(character) > 126U)) {
+            _is_discarding_packet = true;
+            _packet_length = 0U;
+        }
         if (character == ';')
         {
             if (!_is_discarding_packet)
@@ -320,6 +403,8 @@ void BluetoothCommandAPI::consume_tx_data(const uint8_t *data, size_t data_lengt
 
 void BluetoothCommandAPI::dispatch_packet()
 {
+    assert(_packet_length < sizeof(_packet_buffer));
+    assert(_command_count <= BLUETOOTH_COMMAND_API_MAX_COMMANDS);
     char *data[BLUETOOTH_COMMAND_API_MAX_DATA_FIELDS + 1u] = {};
     size_t data_count = 0u;
     char *command = _packet_buffer;
@@ -327,8 +412,10 @@ void BluetoothCommandAPI::dispatch_packet()
     {
         return;
     }
-    for (char *character = _packet_buffer; *character != '\0'; ++character)
+    for (size_t offset = 0U; (offset < BLUETOOTH_COMMAND_API_MAX_PACKET_LENGTH)
+        && (offset < _packet_length); ++offset)
     {
+        char *character = &_packet_buffer[offset];
         if (*character == ':')
         {
             *character = '\0';
@@ -346,7 +433,7 @@ void BluetoothCommandAPI::dispatch_packet()
         return;
     }
     data[data_count] = NULL;
-    for (size_t index = 0u; index < _command_count; ++index)
+    for (size_t index = 0u; (index < BLUETOOTH_COMMAND_API_MAX_COMMANDS) && (index < _command_count); ++index)
     {
         if (strings_equal_ignore_case(command, _commands[index].name))
         {
@@ -359,6 +446,8 @@ void BluetoothCommandAPI::dispatch_packet()
 
 void BluetoothCommandAPI::restart_advertising()
 {
+    assert(_server != NULL);
+    assert(_command_count <= BLUETOOTH_COMMAND_API_MAX_COMMANDS);
     BLEAdvertising *const advertising = BLEDevice::getAdvertising();
     if (advertising != NULL)
     {
@@ -368,30 +457,50 @@ void BluetoothCommandAPI::restart_advertising()
 
 void BluetoothCommandAPI::clear_transmit_buffers()
 {
+    assert(_rx_transmit_length <= sizeof(_rx_transmit_buffer));
+    assert(_nx_transmit_length <= sizeof(_nx_transmit_buffer));
     _rx_transmit_length = 0u;
     _nx_transmit_length = 0u;
 }
 
 void BluetoothCommandAPI::onConnect(BLEServer *server)
 {
-    (void)server;
+    if (server == NULL) { return; }
+    portENTER_CRITICAL(&ingress_mux);
+    ingress_length = 0U;
+    ingress_overflow = false;
+    ++connection_generation;
     _is_connected = true;
+    portEXIT_CRITICAL(&ingress_mux);
 }
 
 void BluetoothCommandAPI::onDisconnect(BLEServer *server)
 {
-    (void)server;
+    if (server == NULL) { return; }
+    portENTER_CRITICAL(&ingress_mux);
     _is_connected = false;
-    clear_transmit_buffers();
-    restart_advertising();
+    ingress_length = 0U;
+    ingress_overflow = false;
+    ++connection_generation;
+    advertising_pending = true;
+    portEXIT_CRITICAL(&ingress_mux);
 }
 
 void BluetoothCommandAPI::onWrite(BLECharacteristic *characteristic)
 {
-    if (characteristic == NULL)
-    {
-        return;
+    if (characteristic == NULL) { return; }
+    const size_t length = characteristic->getLength();
+    const uint8_t *data = characteristic->getData();
+    if ((data == NULL) || (length == 0U)) { return; }
+    portENTER_CRITICAL(&ingress_mux);
+    if (_is_connected && !ingress_overflow) {
+        if (length <= sizeof(ingress_buffer) - ingress_length) {
+            memcpy(ingress_buffer + ingress_length, data, length);
+            ingress_length += length;
+        } else {
+            ingress_length = 0U;
+            ingress_overflow = true;
+        }
     }
-    const String value = characteristic->getValue();
-    consume_tx_data(reinterpret_cast<const uint8_t *>(value.c_str()), value.length());
+    portEXIT_CRITICAL(&ingress_mux);
 }

@@ -10,6 +10,6 @@ bool fwControllerPoll(FwConfig *config, FwSession *session);
 bool fwControllerHandleRf(FwConfig *config, FwSession *session, SysRfButton button);
 bool fwControllerSetPump(FwSession *session, bool active, bool manual);
 bool fwControllerSetPumpCommand(const FwConfig *config, FwSession *session, bool active);
-bool fwControllerSetValve(FwSession *session, bool active);
+bool fwControllerSetValve(const FwConfig *config, FwSession *session, bool active);
 bool fwControllerRunCalibration(FwConfig *config, FwSession *session);
 bool fwControllerCaptureCurrentPressure(FwSession *session);

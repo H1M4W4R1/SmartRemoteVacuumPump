@@ -3,6 +3,7 @@
 #include <assert.h>
 
 #include <systems/sys_outputs.h>
+#include <operation/fw_controller_time.h>
 
 static int32_t g_pumpDutyX1000 = 1000L;
 
@@ -24,7 +25,7 @@ int32_t fwControllerCommonPumpDutyX1000(void)
     return g_pumpDutyX1000;
 }
 
-bool fwControllerCommonApplyOutputs(const FwSession *session)
+bool fwControllerCommonApplyOutputs(FwSession *session)
 {
     bool ok = false;
     assert(session != nullptr);
@@ -33,8 +34,32 @@ bool fwControllerCommonApplyOutputs(const FwSession *session)
     if (session == nullptr) {
         return false;
     }
-    ok = sysOutputsSetPumpDutyX1000(session->pumpActive ? g_pumpDutyX1000 : 0L);
-    ok = sysOutputsSetValve(session->valveActive) && ok;
+    if (session->faultLatched) {
+        session->pumpActive = false;
+        session->valveActive = false;
+    }
+    if (!session->valveActive || session->pumpLimitReached) {
+        session->pumpActive = false;
+    }
+    // Close the valve before starting; stop the motor before opening it.
+    if (session->pumpActive) {
+        ok = sysOutputsSetValve(true);
+        ok = sysOutputsSetPumpDutyX1000(ok ? g_pumpDutyX1000 : 0L) && ok;
+    } else {
+        ok = sysOutputsSetPumpDutyX1000(0L);
+        ok = sysOutputsSetValve(session->valveActive) && ok;
+    }
+    if (!ok) {
+        session->faultLatched = true;
+        session->pumpActive = false;
+        session->valveActive = false;
+        const bool pumpStopped = sysOutputsSetPump(false);
+        const bool valveOpened = sysOutputsSetValve(false);
+        if (!pumpStopped || !valveOpened) {
+            Serial.println("CTRL: emergency output failure");
+        }
+    }
+    fwControllerTimeOutputsChanged(session);
     return ok;
 }
 
@@ -53,7 +78,6 @@ bool fwControllerCommonHoldIfValveUnlocked(FwSession *session)
         Serial.println("CTRL: pump hold, valve unlocked");
     }
     session->pumpActive = false;
-    session->currentPumpingSeconds = 0UL;
     ok = fwControllerCommonSetPumpDutyX1000(0L);
     return fwControllerCommonApplyOutputs(session) && ok;
 }
@@ -69,7 +93,9 @@ bool fwControllerCommonShutdown(FwSession *session, const char *reason)
     Serial.printf("CTRL: shutdown, reason=%s\n", reason);
     session->pumpActive = false;
     session->valveActive = false;
-    session->temporaryPumpDisabled = false;
+    session->temporaryPumpDisabled = true;
+    session->currentPreloadActive = false;
+    session->currentHoldPressureValid = false;
     ok = fwControllerCommonSetPumpDutyX1000(0L);
     return fwControllerCommonApplyOutputs(session) && ok;
 }
@@ -115,10 +141,7 @@ bool fwControllerCommonPressureReachedAt(const FwConfig *config, int32_t pressur
         return false;
     }
     assert(config->pressureDeadzoneHpa >= 0L);
-    if (targetHpa < 0L) {
-        return pressureHpa <= targetHpa;
-    }
-    return pressureHpa >= targetHpa;
+    return pressureHpa <= targetHpa;
 }
 
 bool fwControllerCommonPressureBelowRestartAt(const FwConfig *config, int32_t pressureHpa, int32_t targetHpa)
@@ -130,10 +153,6 @@ bool fwControllerCommonPressureBelowRestartAt(const FwConfig *config, int32_t pr
         return false;
     }
     assert(config->pressureDeadzoneHpa >= 0L);
-    if (targetHpa < 0L) {
-        restartPressure = targetHpa + config->pressureDeadzoneHpa;
-        return pressureHpa > restartPressure;
-    }
-    restartPressure = targetHpa - config->pressureDeadzoneHpa;
-    return pressureHpa < restartPressure;
+    restartPressure = targetHpa + config->pressureDeadzoneHpa;
+    return pressureHpa > restartPressure;
 }

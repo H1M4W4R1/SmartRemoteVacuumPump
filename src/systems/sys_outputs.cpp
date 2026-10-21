@@ -4,20 +4,24 @@
 
 #include <operation/fw_config.h>
 
+static bool g_pwmAttached = false;
+
 bool sysOutputsInit(void)
 {
     bool ok = false;
     assert(FW_PIN_PUMP_OUT >= 0);
     assert(FW_PIN_VALVE_OUT >= 0);
     assert(FW_PUMP_PWM_MAX_DUTY > 0UL);
+    digitalWrite(FW_PIN_VALVE_OUT, FW_OUTPUT_INACTIVE_LEVEL);
+    pinMode(FW_PIN_VALVE_OUT, OUTPUT);
+    digitalWrite(FW_PIN_PUMP_OUT, FW_OUTPUT_INACTIVE_LEVEL);
+    pinMode(FW_PIN_PUMP_OUT, OUTPUT);
     ok = ledcAttach(FW_PIN_PUMP_OUT, FW_PUMP_PWM_FREQUENCY_HZ, FW_PUMP_PWM_RESOLUTION_BITS);
+    g_pwmAttached = ok;
     if (!ok) {
         return false;
     }
-    pinMode(FW_PIN_VALVE_OUT, OUTPUT);
-    ledcWrite(FW_PIN_PUMP_OUT, FW_OUTPUT_INACTIVE_LEVEL == LOW ? 0UL : FW_PUMP_PWM_MAX_DUTY);
-    digitalWrite(FW_PIN_VALVE_OUT, FW_OUTPUT_INACTIVE_LEVEL);
-    return true;
+    return sysOutputsSetPump(false);
 }
 
 bool sysOutputsSetPump(bool active)
@@ -39,7 +43,16 @@ bool sysOutputsSetPumpDutyX1000(int32_t dutyX1000)
     if (FW_OUTPUT_ACTIVE_LEVEL == LOW) {
         pwmDuty = FW_PUMP_PWM_MAX_DUTY - pwmDuty;
     }
-    ledcWrite(FW_PIN_PUMP_OUT, pwmDuty);
+    if (!g_pwmAttached) {
+        digitalWrite(FW_PIN_PUMP_OUT, FW_OUTPUT_INACTIVE_LEVEL);
+        return dutyX1000 == 0L;
+    }
+    if (!ledcWrite(FW_PIN_PUMP_OUT, pwmDuty)) {
+        const bool detached = ledcDetach(FW_PIN_PUMP_OUT);
+        if (detached) { g_pwmAttached = false; }
+        digitalWrite(FW_PIN_PUMP_OUT, FW_OUTPUT_INACTIVE_LEVEL);
+        return false;
+    }
     return true;
 }
 

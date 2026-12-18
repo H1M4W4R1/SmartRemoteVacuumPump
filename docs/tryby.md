@@ -2,7 +2,7 @@
 
 Przycisk **B** przełącza zawór. Przez BLE polecenie `Valve:1;` zamyka go, a `Valve:0;` otwiera. **A** zależy od trybu. Przez BLE można jawnie wybrać włączenie (`Pump:1;`) lub wyłączenie (`Pump:0;`).
 
-Wybór trybu przez BLE zatrzymuje silnik i zachowuje położenie zaworu. W każdym trybie otwarty zawór blokuje pracę silnika. We wszystkich trybach `target_*` oraz w `current_*` bez zapisanego celu sterownik sam zamyka zawór przy starcie. W pozostałych przypadkach trzeba zamknąć go przed uruchomieniem pompy.
+Udany wybór trybu przez BLE zatrzymuje silnik i zachowuje położenie zaworu. W każdym trybie otwarty zawór blokuje pracę silnika. W trybie `manual`, we wszystkich trybach `target_*` oraz w `current_*` bez zapisanego celu sterownik sam zamyka zawór przy starcie. W `current_*` z zapisanym celem trzeba zamknąć zawór przed startem.
 
 ## Kiedy pompa ruszy ponownie?
 
@@ -37,6 +37,8 @@ Przy celu **0 hPa** pompa może obniżyć dodatnie ciśnienie do zera. Przy ujem
 
 ## 2. Jednorazowe osiągnięcie celu
 
+Na diagramie **E** oznacza błąd z tabeli kierunku regulacji. Dodatnia wartość oznacza, że do celu trzeba jeszcze pompować.
+
 ![Pompowanie do osiągnięcia zadanego ciśnienia](oneshot.svg)
 
 **A** lub `Pump:1;` przy wyłączonej pompie zamyka otwarty zawór. Jeśli ostatni prawidłowy pomiar wskazuje, że cel został osiągnięty lub przekroczony, cykl kończy się bez uruchomienia silnika. W przeciwnym razie pompa rusza. Otwarcie zaworu podczas pracy zatrzymuje pompę.
@@ -63,7 +65,9 @@ Przy celu −500 hPa i histerezie 50 hPa silnik zatrzymuje się przy −500 hPa.
 
 ### Co zmieniają polecenia pilota i BLE?
 
-Górna część diagramu dotyczy także `target_adaptive`. W tym trybie o pracy silnika decyduje [regulator PID](#5-praca-silnika).
+Ponowne `Pump:1;` przy aktywnej regulacji zachowuje stan silnika w paśmie histerezy oraz historię i wysterowanie PID. Jeżeli ostatni pomiar wskazuje osiągnięcie celu, pracujący silnik zostaje zatrzymany.
+
+Diagram dotyczy także `target_adaptive`. W tym trybie o pracy silnika decyduje [regulator PID](#5-praca-silnika).
 
 - Po wyborze trybu regulacja jest wstrzymana. A lub `Pump:1;` zamyka otwarty zawór i włącza regulację. Jeśli ostatni prawidłowy pomiar wskazuje, że cel został osiągnięty lub przekroczony, silnik pozostaje wyłączony. Dotyczy to także ponownego `Pump:1;`.
 - Gdy regulacja jest aktywna, A lub `Pump:0;` wstrzymuje ją również podczas postoju silnika. Samo przekroczenie progu wznowienia już wtedy nie wystarczy do uruchomienia pompy.
@@ -73,11 +77,15 @@ Górna część diagramu dotyczy także `target_adaptive`. W tym trybie o pracy 
 
 ![Pompowanie wstępne, zapamiętanie celu i utrzymywanie ciśnienia](current.svg)
 
+Na strzałkach `TargetPressure:T;` oznacza wpisanie wartości **T** w hPa. Zakres celu wynosi od −1000 do +1000 hPa włącznie i obowiązuje także przy zapisie pomiaru.
+
+**Pomiar poza zakresem celu nie zatrzymuje pompowania wstępnego.** Jeśli odczyt czujnika jest prawidłowy, ale wykracza poza ten przedział, próba zapisu przez A lub `Pump:0;` pozostawia stan bez zmian. BLE zwraca `ERR:out_of_range;`. Tak samo odrzucany jest wybór trybu wymagającego zapisu pomiaru lub wpisanie celu poza zakresem. Aby zatrzymać pompę bez zapisu, otwórz zawór przez B lub `Valve:0;`. Awarie czujnika i limity czasu nadal zatrzymują pompę.
+
 **Pompowanie wstępne odbywa się bez celu, z pełną mocą.** A lub `Pump:0;` zapisuje ostatni pomiar i włącza utrzymywanie ciśnienia. Zamiast pomiaru można wybrać konkretną wartość przez BLE, np. `TargetPressure:-350;`.
 
 `TargetPressure;` odczytuje zapisany cel także na postoju. Otwarcie zaworu kasuje cel i pauzę. Odczyt zwraca wtedy `ERR:no_target;`. Wartość `TargetPressure:0;` oznacza prawidłowy cel 0 hPa. Zmiana celu na postoju nie uruchamia silnika. Po otwarciu zaworu i wpisaniu nowego celu zamknięcie zaworu pozwala regulatorowi wznowić pracę według nowego celu.
 
-Wybór trybu od razu zapisuje bieżący pomiar jako cel **T**, również przy otwartym zaworze. O kierunku decyduje znak zapisanego celu. Przy ponownym zapisie blisko zera nawet niewielka zmiana pomiaru może zmienić kierunek. Wejście do diagramu następuje po prawej stronie, zależnie od położenia zaworu. Polecenie otwarcia zaworu kasuje cel.
+Udany wybór trybu od razu zapisuje bieżący pomiar jako cel **T**, również przy otwartym zaworze. O kierunku decyduje znak zapisanego celu. Przy ponownym zapisie blisko zera nawet niewielka zmiana pomiaru może zmienić kierunek. Wejście do diagramu następuje po prawej stronie, zależnie od położenia zaworu. Polecenie otwarcia zaworu kasuje cel.
 
 - **Zawór otwarty, brak celu** — A lub `Pump:1;` zamyka zawór i uruchamia pompowanie wstępne z pełną mocą.
 - **Zawór otwarty, cel zapisany** — start jest zablokowany. Nawet 0 hPa jest ważnym celem. Polecenie `Valve:0;` kasuje cel również wtedy, gdy zawór jest już otwarty.
@@ -85,7 +93,7 @@ Wybór trybu od razu zapisuje bieżący pomiar jako cel **T**, również przy ot
 - **Pompowanie wstępne** — tylko w tym stanie zatrzymanie przez A lub `Pump:0;` zapisuje nowy cel i uruchamia regulację.
 - **Utrzymywanie celu przy zamkniętym zaworze** — A lub `Pump:0;` wprowadza regulator w postój i zachowuje cel, również gdy silnik już stoi. Samoczynne zatrzymanie silnika pozostawia regulację aktywną. Podczas aktywnej regulacji ponowne `Pump:1;` zachowuje cel i bieżące wysterowanie silnika.
 - **Postój (pauza regulacji)** — A lub `Pump:1;` wznawia regulację z poprzednim celem. Silnik ruszy dopiero po spełnieniu [warunków regulatora](#5-praca-silnika).
-- **Polecenie `Pump:0;` na postoju** — wstrzymuje aktywną regulację. Nie zmienia zapisanego celu ani nie tworzy go, gdy celu brak.
+- **Polecenie `Pump:0;` na postoju** — wstrzymuje aktywną regulację. Nie zmienia zapisanego celu ani nie tworzy go, gdy celu brak. Jeżeli po otwarciu zaworu wyślesz ponownie `Pump:0;` przed wpisaniem celu, sterownik zachowa tę nową pauzę także po wpisaniu celu. Zamknij zawór i wznów regulację osobnym poleceniem.
 
 ## 5. Praca silnika
 
@@ -106,6 +114,7 @@ Diagramy zakładają sprawny czujnik, odblokowane przyciski i dostępny czas pra
 
 - Limity działają już w chwili zapisu przez BLE. `MaxPumping:0;` zatrzymuje pompę bez zmiany położenia zaworu. `MaxSession:0;` dodatkowo otwiera zawór. Zero blokuje daną operację do przywrócenia dodatniego limitu.
 - `MaxPumping` zatrzymuje silnik i pozostawia zawór w dotychczasowym położeniu. Przy domyślnej blokadzie ponowny start wymaga zakończenia sesji, czyli zatrzymanej pompy i otwartego zaworu. Przy `PumpTimeoutLatch:0;` zatrzymanie zeruje licznik pompowania.
+- Blokada czasu i ręczny postój są niezależne. Zdjęcie blokady przez `PumpTimeoutLatch:0;` nie kasuje pauzy zadanej pilotem lub przez BLE, również w trakcie blokady. Bez pauzy aktywny regulator może wznowić pracę w kolejnym cyklu.
 - `MaxSession`, kalibracja i awaria czujnika zatrzymują silnik i otwierają zawór. Po zatrzaśnięciu błędu sterownik blokuje uruchomienie.
 
 [Powrót do README](../README.MD)

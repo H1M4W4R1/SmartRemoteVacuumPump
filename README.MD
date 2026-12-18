@@ -7,7 +7,7 @@ This project is a direct upgrade of previous one available <a href="https://gith
 Firmware controls a normally-open valve and three parallel 555-type pumps using cheap -100 to 100kPa pressure sensor as feedback.
 Pumps can be controlled using 433MHz ASK remote or using BLE.
 
-Current version: `4.0.1`
+Current version: `4.0.2`
 
 ## Controls
 
@@ -50,7 +50,7 @@ The `target_*` modes use `TargetPressure`. The `current_*` modes use the saved m
 
 ### Automatic modes
 
-In all `target_*` modes, a start closes the valve and checks the latest valid pressure reading before applying PWM. If the target is already reached or exceeded, the motor stays off. A one-shot cycle is then complete. Hysteresis and adaptive control remain armed and can restart automatically. This check also applies to repeated `Pump:1;` commands.
+In all `target_*` modes, a start closes the valve and checks the latest valid pressure reading before applying PWM. If the target is already reached or exceeded, the motor stays off. A one-shot cycle is then complete. Hysteresis and adaptive control remain armed and can restart automatically. During active hysteresis or adaptive maintenance, repeating `Pump:1;` does not force a restart, reset PID history or increase PWM. The controller still stops a running motor if the latest reading has reached the target.
 
 `target_oneshot` stops pumping when target pressure is reached. If the user manually disables the pump, the firmware waits for manual reactivation before continuing in `target_oneshot`.
 
@@ -78,7 +78,7 @@ Version 3.0.0 uses calibrated ADC millivolts instead of scaling raw counts again
 
 `PumpTimeoutLatch` defaults to `1` on every boot. Pumping time accumulates across motor runs while the valve remains closed. Reaching `MaxPumping` stops the motor without changing the valve position. Restart is blocked until the session ends with the motor stopped and the valve open.
 
-For the requested exceptional behavior, send `PumpTimeoutLatch:0;`. Pumping time then resets whenever the motor stops, including a timeout. BLE/RF may explicitly restart it, and automatic maintenance may restart on a later control iteration. Disabling the latch also clears an existing pumping-timeout latch. This setting is not saved in NVS; query it with `PumpTimeoutLatch;`.
+For the requested exceptional behavior, send `PumpTimeoutLatch:0;`. Pumping time then resets whenever the motor stops, including a timeout. BLE/RF may explicitly restart it, and automatic maintenance may restart on a later control iteration. Disabling the latch clears a pumping timeout but preserves any manual pause, including a stop requested while the timeout was latched. Without a manual pause, an armed regulator can restart on the next cycle if pressure calls for it. This setting is not saved in NVS; query it with `PumpTimeoutLatch;`.
 
 `MaxSession` always ends the session by stopping the motor and opening the valve. BLE applies both limits before returning `OK;`. Writing `MaxPumping:0;` stops a running motor without moving the valve. Writing `MaxSession:0;` also opens the valve. Zero blocks the corresponding operation until a positive limit is restored. The normal pumping timeout latch still applies. Elapsed time includes delayed iterations, preserves partial seconds, and handles `millis()` rollover.
 
@@ -146,6 +146,8 @@ Configuration values are never sent through NX. Query their commands to receive 
 
 ### Target pressure in current modes
 
+**A rejected capture leaves the motor in its previous state.** The range −1000 to +1000 hPa inclusive applies to both written and measured targets. A valid sensor reading outside this range cannot be captured. BLE returns `ERR:out_of_range;` for the rejected mode selection, preload stop or target write. The RF handler rejects the same capture locally. During preload the motor therefore continues at full power. Open the valve with B or `Valve:0;` to stop without capturing. Sensor faults and time limits still apply.
+
 In `current_hysteresis` and `current_adaptive`, `TargetPressure;` reads the saved target even while paused. Opening the valve clears that target. The query then returns `ERR:no_target;` instead of a stale value. A saved zero returns `TargetPressure:0;`.
 
 Writing `TargetPressure:-350;` sets the target to −350 hPa and ends preload. A paused pump stays paused. If active, the controller evaluates the new target on its next cycle. The write also updates the configured target for `target_*` modes.
@@ -159,7 +161,7 @@ All errors are returned through RX as `ERR:error_type;`.
 | `invalid_arguments` | The command has an unsupported number of data fields. |
 | `invalid_value` | The value is not valid for the command. |
 | `no_target` | No saved pressure target in the selected current mode. |
-| `out_of_range` | A numeric value is outside the allowed range. |
+| `out_of_range` | A numeric value or the reading to be captured is outside the allowed range. |
 | `operation_failed` | The requested controller or persistent-storage action failed. |
 | `unknown_command` | The BLECommand transport received an unregistered command name. |
 | `packet_too_long` | Oversized or non-ASCII packet discarded through its terminator. |
@@ -217,11 +219,17 @@ These tests compile the production sources against deterministic peripheral subs
 
 ## Versioning
 
-This project uses semantic versioning. The current released version is `4.0.1`.
+This project uses semantic versioning. The current released version is `4.0.2`.
 
 When firmware behavior, BLE values, or user-facing documentation changes, update both the current version above and the newest changelog entry in this file. Keep changelog entries newest first.
 
 ## Changelog
+
+### 4.0.2 - 2026-12-18
+
+- Keep manual pause independent of the pump timeout latch. Clearing the latch no longer clears an operator pause.
+- Repeated starts during active target maintenance preserve hysteresis state and adaptive PWM history.
+- Reject out-of-range target captures without changing mode, valve, motor or target. Simplified the transition diagrams and added missing current-mode transitions.
 
 ### 4.0.1 - 2026-12-18
 

@@ -1,58 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1265" width="900" height="1265" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 844" width="1160" height="844" role="img">
 <title>04   /   current_hysteresis · current_adaptive</title>
 <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435874"/></marker></defs>
 <rect width="100%" height="100%" rx="16" fill="#f7fafc"/>
 <g font-family="Arial, sans-serif" text-anchor="middle" fill="#182c46">
-<text x="450" y="37" font-size="21" font-weight="bold">04   /   current_hysteresis · current_adaptive</text>
-<rect x="55" y="80" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="110" font-size="18" font-weight="bold">Bez celu</text><text x="180" y="134" font-size="16">Zawór otwarty</text>
-<rect x="595" y="80" width="250" height="70" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/><text x="720" y="110" font-size="18" font-weight="bold">Cel zapisany</text><text x="720" y="134" font-size="16">Zawór otwarty</text>
-<rect x="55" y="285" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="315" font-size="18" font-weight="bold">Bez celu</text><text x="180" y="339" font-size="16">Zawór zamknięty</text>
-<rect x="595" y="285" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="315" font-size="18" font-weight="bold">Utrzymywanie celu</text><text x="720" y="339" font-size="16">Zawór zamknięty</text>
-<rect x="325" y="500" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="450" y="530" font-size="18" font-weight="bold">Pompowanie wstępne</text><text x="450" y="554" font-size="16">Zawór zamknięty</text>
-<path d="M115 150V285" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="115" y="201" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:1;</text>
-<path d="M245 285V150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="245" y="244" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text>
-<path d="M720 150V285" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="720" y="220" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:1;</text>
-<path d="M605 285L300 150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="215" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0; kasuje cel</text>
-<rect x="348" y="284" width="184" height="72" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/>
-<text x="440" y="312" font-size="18" font-weight="bold">Postój</text>
-<text x="440" y="338" font-size="16">Cel zachowany</text>
-<path d="M595 302H532" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/>
-<text x="563" y="294" font-size="16">A</text>
-<path d="M532 338H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/>
-<text x="563" y="358" font-size="16">A</text>
-<path d="M180 355L365 500" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="245" y="427" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:1;</text>
-<path d="M510 500L715 355" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="665" y="418" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:0; zapisuje pomiar</text>
-<text x="684" y="448" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">lub TargetPressure ustawia cel</text>
-<path d="M55 135H40V487H290L325 515" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/>
-<text x="147" y="457" font-size="16" font-weight="bold">A lub Pump:1;</text>
-<text x="147" y="478" font-size="15">Zawór zamyka się sam</text>
-<path d="M325 535H16V115H55" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="151" y="523" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0; kasuje cel</text>
-<rect x="24" y="595" width="852" height="126" rx="14" fill="#eaf1f7"/>
-<text x="450" y="624" font-size="18" font-weight="bold">Pompowanie wstępne • pełna moc do zatrzymania przez użytkownika</text>
-<text x="450" y="652" font-size="16">Przy otwartym zaworze start jest możliwy tylko bez zapisanego celu.</text>
-<text x="450" y="677" font-size="16">A lub Pump:0; zapisuje cel tylko przy zatrzymaniu pompowania wstępnego.</text>
-<text x="450" y="702" font-size="16">Otwarcie zaworu zatrzymuje silnik i kasuje cel oraz pauzę.</text>
-<rect x="24" y="737" width="852" height="176" rx="14" fill="#eaf1f7"/>
-<text x="450" y="766" font-size="18" font-weight="bold">Utrzymywanie celu • automatyczny stop i ponowny start</text>
-<text x="450" y="794" font-size="16">Warunki: zapisany cel, zamknięty zawór i dostępny czas pracy. Samoczynny stop nie zmienia celu.</text>
-<text x="450" y="819" font-size="16">current_hysteresis: stop przy E ≤ 0, ponowny start przy E > D. D to szerokość histerezy.</text>
-<text x="450" y="844" font-size="16">current_adaptive: stop przy PWM = 0, ponowny start przy PWM > 0.</text>
-<text x="450" y="869" font-size="16">T ≤ 0: E = p − T (ssanie).     T > 0: E = T − p (tłoczenie).     p to bieżący pomiar.</text>
-<text x="450" y="894" font-size="16">MaxPumping zatrzymuje silnik, MaxSession też otwiera zawór. Zero działa od razu.</text>
-<rect x="24" y="929" width="852" height="191" rx="14" fill="#eaf1f7"/>
-<text x="450" y="958" font-size="18" font-weight="bold">Postój przy zapisanym celu i zamkniętym zaworze</text>
-<rect x="45" y="991" width="210" height="60" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/>
-<rect x="645" y="991" width="210" height="60" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/>
-<text x="150" y="1027" font-size="17">Utrzymywanie celu</text>
-<text x="750" y="1027" font-size="17">Postój • cel zachowany</text>
-<path d="M255 1005H645" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/>
-<text x="450" y="994" font-size="16">A lub Pump:0; także gdy silnik stoi</text>
-<path d="M645 1037H255" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/>
-<text x="450" y="1062" font-size="16">A lub Pump:1;</text>
-<text x="450" y="1098" font-size="16">B lub Valve:0; kończy postój, otwiera zawór i kasuje cel. Silnik pozostaje wyłączony.</text>
-<rect x="24" y="1132" width="852" height="115" rx="14" fill="#eaf1f7"/>
-<text x="450" y="1161" font-size="18" font-weight="bold">Cel przez BLE</text>
-<text x="450" y="1186" font-size="16">TargetPressure; odczytuje cel także na postoju. Po otwarciu zaworu zwraca ERR:no_target;.</text>
-<text x="450" y="1210" font-size="16">TargetPressure:-350; ustawia −350 hPa i zachowuje ewentualny postój.</text>
-<text x="450" y="1234" font-size="16">Przy zapisanym celu Pump:1; wznawia lub podtrzymuje regulację bez pompowania wstępnego.</text>
+<text x="580" y="37" font-size="21" font-weight="bold">04   /   current_hysteresis · current_adaptive</text>
+<rect x="170" y="119" width="250" height="72" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="295" y="150" font-size="18" font-weight="bold">Bez celu</text><text x="295" y="174" font-size="16">Zawór otwarty</text>
+<rect x="740" y="119" width="250" height="72" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/><text x="865" y="150" font-size="18" font-weight="bold">Cel zapisany</text><text x="865" y="174" font-size="16">Zawór otwarty</text>
+<rect x="170" y="374" width="250" height="72" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="295" y="405" font-size="18" font-weight="bold">Bez celu</text><text x="295" y="429" font-size="16">Zawór zamknięty</text>
+<rect x="740" y="374" width="250" height="72" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="865" y="405" font-size="18" font-weight="bold">Utrzymywanie celu</text><text x="865" y="429" font-size="16">Zawór zamknięty</text>
+<rect x="170" y="640" width="250" height="72" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="295" y="671" font-size="18" font-weight="bold">Pompowanie wstępne</text><text x="295" y="695" font-size="16">Zawór zamknięty</text>
+<rect x="740" y="640" width="250" height="72" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/><text x="865" y="671" font-size="18" font-weight="bold">Postój z celem</text><text x="865" y="695" font-size="16">Zawór zamknięty</text>
+<path d="M420 136H740" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="580" y="124" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">TargetPressure:T;</text>
+<path d="M740 174H420" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="580" y="198" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Valve:0; • skasowanie celu</text>
+<path d="M225 191V374" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="225" y="277" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:1;</text>
+<path d="M365 374V191" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="365" y="303" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text>
+<path d="M170 155H55V676H170" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="79" y="515" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:1;</text><text x="79" y="536" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">zamknięcie</text><text x="79" y="557" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">zaworu</text>
+<path d="M170 655H128V174H170" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="128" y="343" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub</text><text x="128" y="364" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Valve:0;</text>
+<path d="M295 446V640" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="295" y="552" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:1;</text>
+<path d="M420 410H740" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="580" y="397" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">TargetPressure:T;</text>
+<path d="M865 191V374" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="865" y="278" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:1;</text>
+<path d="M740 380L404 191" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="573" y="283" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text><text x="573" y="304" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">skasowanie celu</text>
+<path d="M420 662L740 434" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="576" y="533" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:0; • zapis pomiaru</text><text x="576" y="554" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">lub TargetPressure:T;</text>
+<path d="M795 446V640" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="795" y="505" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:0;</text>
+<path d="M935 640V446" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="935" y="576" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:1;</text>
+<path d="M990 676H1116V73H295V119" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="703" y="65" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0; • skasowanie celu i pauzy</text>
+<path d="M990 398H1050V327H940V374" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="980" y="315" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">TargetPressure:T; lub Pump:1;</text>
+<path d="M925 712V772H805V712" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="865" y="799" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">TargetPressure:T; • zmiana celu bez wznowienia</text>
+<path d="M235 712V772H355V712" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="295" y="799" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:0; • pomiar poza zakresem</text>
 </g></svg>

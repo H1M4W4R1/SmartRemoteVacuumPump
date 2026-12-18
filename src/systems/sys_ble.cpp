@@ -240,12 +240,18 @@ static void bleMode(const char *const *data)
     bool ok = false;
     assert(data != nullptr);
     assert(g_config != nullptr);
+    assert(g_session != nullptr);
     if (bleHasNoData(data)) {
         if (!bleReply("Mode", fwModeToText(g_config->mode))) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !fwModeFromText(data[0], &mode)) {
         bleSendError("invalid_value");
+        return;
+    }
+    if (((mode == FW_MODE_CURRENT_HYSTERESIS) || (mode == FW_MODE_CURRENT_ADAPTIVE))
+        && !fwControllerTargetInRange(g_session->currentPressureHpa)) {
+        bleSendError("out_of_range");
         return;
     }
     ok = bleSetMode(mode);
@@ -268,6 +274,11 @@ static void blePump(const char *const *data)
     }
     if (!bleHasOneData(data) || !bleParseBool(data[0], &value)) {
         bleSendError("invalid_value");
+        return;
+    }
+    if (!value && g_session->currentPreloadActive && g_session->pumpActive
+        && !fwControllerTargetInRange(g_session->currentPressureHpa)) {
+        bleSendError("out_of_range");
         return;
     }
     ok = fwControllerSetPumpCommand(g_config, g_session, value);
@@ -438,9 +449,6 @@ static void blePumpTimeoutLatch(const char *const *data)
     }
     g_config->pumpTimeoutLatch = value;
     if (!value && !g_session->pumpActive) {
-        if (g_session->pumpLimitReached) {
-            g_session->temporaryPumpDisabled = false;
-        }
         fwControllerTimeResetPump(g_session);
     }
     bleSendOk();
@@ -501,7 +509,7 @@ static void bleTargetPressure(const char *const *data)
         bleSendError("invalid_value");
         return;
     }
-    if ((value < FW_MIN_TARGET_HPA) || (value > FW_MAX_TARGET_HPA)) {
+    if (!fwControllerTargetInRange(value)) {
         bleSendError("out_of_range");
         return;
     }

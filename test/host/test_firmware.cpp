@@ -69,6 +69,7 @@ static void testTimeouts()
     for (int mode = FW_MODE_MANUAL; mode <= FW_MODE_CURRENT_ADAPTIVE; ++mode) {
         fixture((FwMode)mode);
         config.maxPumpingSeconds = 2;
+        session.temporaryPumpDisabled = true;
         assert(fwControllerSetValve(&config, &session, true));
         assert(fwControllerSetPumpCommand(&config, &session, true));
         tick(2100);
@@ -91,6 +92,7 @@ static void testTimeoutOptOut()
         fixture((FwMode)mode);
         config.pumpTimeoutLatch = false;
         config.maxPumpingSeconds = 1U;
+        session.temporaryPumpDisabled = true;
         assert(fwControllerSetValve(&config, &session, true));
         assert(fwControllerSetPumpCommand(&config, &session, true));
         tick(1100U);
@@ -571,6 +573,90 @@ static void testLiveZeroLimits()
     assert(command("Mode:manual;") == "OK;");
 }
 
+static void testRegulatorCommands()
+{
+    for (const char *mode : {"Mode:target_hysteresis;", "Mode:automatic;", "Mode:target_adaptive;",
+                             "Mode:current_hysteresis;", "Mode:current_adaptive;"}) {
+        pressure(-500);
+        tick();
+        assert(command(mode) == "OK;");
+        assert(command("Valve:1;TargetPressure:-500;Pump:1;") == "OK;OK;OK;");
+        pressure(-510);
+        tick();
+        pressure(-475);
+        tick();
+        tick();
+        const unsigned duty = mock::duty;
+        const unsigned writes = mock::motorWrites;
+        assert(command("Pump:1;Pump:1;") == "OK;OK;");
+        assert(mock::duty == duty && mock::motorWrites == writes);
+        assert(!session.currentPreloadActive && !session.temporaryPumpDisabled);
+        for (int stop = 0; stop < 3; ++stop) {
+            assert(command("MaxPumping:3;PumpTimeoutLatch:1;Pump:1;") == "OK;OK;OK;");
+            pressure(0);
+            tick();
+            assert(session.pumpActive);
+            tick(3100U);
+            assert(!session.pumpActive && session.pumpLimitReached && !session.temporaryPumpDisabled);
+            if (stop == 1) {
+                assert(command("Pump:0;") == "OK;");
+            } else if (stop == 2) {
+                assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+            }
+            assert(command("PumpTimeoutLatch:0;") == "OK;");
+            tick();
+            assert(!session.pumpLimitReached && session.temporaryPumpDisabled == (stop != 0));
+            assert(session.pumpActive == (stop == 0));
+            assert(command("Pump:0;MaxPumping:1500;") == "OK;OK;");
+            ++tests;
+        }
+        assert(command("Valve:0;PumpTimeoutLatch:1;") == "OK;OK;");
+    }
+}
+
+static void testCaptureBounds()
+{
+    config.dividerMultiplierX1000 = 2000;
+    for (const char *mode : {"Mode:current_hysteresis;", "Mode:current_adaptive;"}) {
+        for (int p : {-1050, -1001, -1000, 0, 1000, 1001, 1050}) {
+            mock::mv = 1250;
+            tick();
+            assert(command(mode) == "OK;");
+            assert(command("Valve:0;Pump:1;") == "OK;OK;");
+            mock::mv = 1250 + p;
+            tick();
+            const bool valid = p >= -1000 && p <= 1000;
+            const std::string expected = valid ? "OK;" : "ERR:out_of_range;";
+            const std::string query = valid ? "TargetPressure:" + std::to_string(p) + ";" : "ERR:no_target;";
+            assert(session.currentPreloadActive && session.pumpActive);
+            if (!valid) {
+                const FwMode before = config.mode;
+                const unsigned writes = mock::motorWrites;
+                assert(command(before == FW_MODE_CURRENT_ADAPTIVE ?
+                    "Mode:current_hysteresis;" : "Mode:current_adaptive;") == expected);
+                assert(config.mode == before);
+                assert(!fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+                assert(command("TargetPressure:" + std::to_string(p) + ";") == expected);
+                assert(mock::motorWrites == writes && mock::duty == FW_PUMP_PWM_MAX_DUTY);
+            }
+            assert(command("Pump:0;") == expected);
+            assert(command("TargetPressure;") == query);
+            tick();
+            assert(session.currentPreloadActive == !valid && session.pumpActive == !valid);
+            assert(mock::valve && mock::duty == (valid ? 0U : FW_PUMP_PWM_MAX_DUTY));
+            assert(session.currentHoldPressureValid == valid && !session.temporaryPumpDisabled);
+            if (valid) { assert(command(query) == "OK;"); }
+            assert(command("Valve:0;") == "OK;");
+            assert(!mock::valve && !mock::duty);
+            ++tests;
+        }
+    }
+    config.dividerMultiplierX1000 = 1515;
+    pressure(0);
+    tick();
+    assert(command("Mode:manual;TargetPressure:-500;") == "OK;OK;");
+}
+
 static void testBle()
 {
     fixture();
@@ -585,6 +671,8 @@ static void testBle()
     testTargetOpenValveStart("Mode:automatic;");
     testTargetOpenValveStart("Mode:target_adaptive;");
     testCurrentOpenValveStart();
+    testRegulatorCommands();
+    testCaptureBounds();
     assert(command("Pump:1;Valve:0;CalibrationActive:1;") == "OK;OK;OK;");
     assert(!session.pumpActive && !mock::valve && mock::duty == 0U);
     assert(command("CalibrationActive:0;") == "OK;");

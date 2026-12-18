@@ -49,19 +49,18 @@ static void pressure(int32_t hpa)
     mock::mv = (uint32_t)((hpa * 2 + 2500) * 1000 / 1515);
 }
 
-static void testOpenValveTimeout()
+static void testManualValveEndsSession()
 {
     fixture();
     config.maxPumpingSeconds = 2U;
     assert(fwControllerSetPumpCommand(&config, &session, true));
     tick(1100U);
-    mock::expectOpenValvePumping = true;
     assert(fwControllerSetValve(&config, &session, false));
-    assert(session.pumpActive && !mock::valve);
-    tick(1000U);
-    mock::expectOpenValvePumping = false;
     assert(!session.pumpActive && mock::duty == 0U && !mock::valve);
-    assert(session.lastSessionSeconds == 2U);
+    assert(session.currentPumpingSeconds == 0U && !session.pumpLimitReached);
+    tick(1000U);
+    assert(!session.pumpActive && mock::duty == 0U && !mock::valve);
+    assert(session.lastSessionSeconds == 1U);
     ++tests;
 }
 
@@ -178,7 +177,7 @@ static void testModes()
         assert(session.currentPreloadActive && session.pumpActive && mock::duty == 1023U);
         pressure(-400);
         tick();
-        assert(fwControllerSetPumpCommand(&config, &session, false));
+        assert(fwControllerSetTargetPressure(&config, &session, -400));
         assert(session.currentHoldPressureValid && !session.currentPreloadActive);
         pressure(-100);
         tick();
@@ -194,6 +193,51 @@ static void testModes()
     tick();
     assert(!session.pumpActive); // Vacuum pump must never deepen vacuum to chase zero.
     ++tests;
+}
+
+static void testPressureDirections()
+{
+    for (FwMode mode : {FW_MODE_TARGET_ONESHOT, FW_MODE_TARGET_HYSTERESIS,
+                        FW_MODE_CURRENT_HYSTERESIS, FW_MODE_TARGET_ADAPTIVE,
+                        FW_MODE_CURRENT_ADAPTIVE}) {
+        for (int32_t target : {-500, 0, 500}) {
+            fixture(mode);
+            config.dividerMultiplierX1000 = 2000; // 1 ADC mV per hPa.
+            const int32_t atTarget = 1250 + target;
+            const int32_t offset = target > 0 ? -1 : 1;
+            assert(fwControllerSetValve(&config, &session, true));
+            if (mode == FW_MODE_CURRENT_HYSTERESIS || mode == FW_MODE_CURRENT_ADAPTIVE) {
+                config.targetPressureHpa = target > 0 ? -500 : 500;
+                assert(fwControllerSetPumpCommand(&config, &session, true));
+                mock::mv = atTarget;
+                tick();
+                assert(fwControllerSetTargetPressure(&config, &session, target));
+                config.targetPressureHpa = target > 0 ? -500 : 500;
+                assert(session.currentHoldPressureHpa == target);
+            } else {
+                config.targetPressureHpa = target;
+                assert(fwControllerSetPumpCommand(&config, &session, true));
+            }
+            mock::mv = atTarget + offset * 200;
+            tick();
+            assert(session.pumpActive && mock::duty > 0U);
+            mock::mv = atTarget;
+            tick();
+            assert(!session.pumpActive && mock::duty == 0U);
+            mock::mv = atTarget - offset * 10;
+            tick();
+            assert(!session.pumpActive);
+            if (mode == FW_MODE_TARGET_HYSTERESIS || mode == FW_MODE_CURRENT_HYSTERESIS) {
+                mock::mv = atTarget + offset * config.pressureDeadzoneHpa;
+                tick();
+                assert(!session.pumpActive);
+            }
+            mock::mv = atTarget + offset * (config.pressureDeadzoneHpa + 1);
+            tick();
+            assert(session.pumpActive == (mode != FW_MODE_TARGET_ONESHOT));
+            ++tests;
+        }
+    }
 }
 
 static void testPressureAndStorage()
@@ -258,18 +302,14 @@ static void testManualTransitions(bool ble)
     struct Step { SysRfButton button; const char *packet; bool pump; bool closed; };
     const Step steps[] = {
         {SYS_RF_BUTTON_A, "Pump:1;", true, true},
-        {SYS_RF_BUTTON_B, "Valve:0;", true, false},
-        {SYS_RF_BUTTON_B, "Valve:1;", true, true},
-        {SYS_RF_BUTTON_A, "Pump:0;", false, true},
         {SYS_RF_BUTTON_B, "Valve:0;", false, false},
         {SYS_RF_BUTTON_B, "Valve:1;", false, true},
         {SYS_RF_BUTTON_A, "Pump:1;", true, true},
-        {SYS_RF_BUTTON_B, "Valve:0;", true, false},
-        {SYS_RF_BUTTON_A, "Pump:0;", false, false}
+        {SYS_RF_BUTTON_A, "Pump:0;", false, true},
+        {SYS_RF_BUTTON_B, "Valve:0;", false, false}
     };
     assert(!session.pumpActive && !session.valveActive);
     for (const Step &step : steps) {
-        mock::expectOpenValvePumping = step.pump && !step.closed;
         if (ble) {
             assert(command(step.packet) == "OK;");
         } else {
@@ -283,6 +323,189 @@ static void testManualTransitions(bool ble)
     ++tests;
 }
 
+static void testTargetOpenValveStart(const char *mode)
+{
+    assert(mode != nullptr);
+    assert(command(mode) == "OK;");
+    assert(!session.valveActive && !session.pumpActive);
+    const uint32_t limit = config.maxPumpingSeconds;
+    config.maxPumpingSeconds = 0U;
+    assert(!fwControllerSetPumpCommand(&config, &session, true));
+    assert(!session.valveActive && !mock::valve && mock::duty == 0U);
+    config.maxPumpingSeconds = limit;
+    assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+    tick();
+    assert(session.pumpActive && mock::valve && mock::duty > 0U);
+    assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_B));
+    tick();
+    assert(!session.pumpActive && !mock::valve && mock::duty == 0U);
+    if (config.mode != FW_MODE_TARGET_ONESHOT) {
+        assert(session.temporaryPumpDisabled);
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_B));
+        tick();
+        assert(mock::valve && !session.pumpActive && mock::duty == 0U);
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_B));
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+        tick();
+        assert(mock::valve && session.pumpActive && !session.temporaryPumpDisabled);
+        pressure(-600);
+        tick();
+        assert(!session.pumpActive && !session.temporaryPumpDisabled);
+        assert(command("Valve:0;") == "OK;");
+        assert(session.temporaryPumpDisabled && !mock::valve);
+        pressure(0);
+        tick();
+    }
+    assert(command("Pump:1;") == "OK;");
+    tick();
+    assert(session.pumpActive && mock::valve && mock::duty > 0U);
+    assert(command("Valve:0;") == "OK;");
+    assert(!session.pumpActive && !mock::valve && mock::duty == 0U);
+    assert(command("Mode:manual;") == "OK;");
+    ++tests;
+}
+
+static void testCurrentRfIdlePause()
+{
+    for (FwMode mode : {FW_MODE_CURRENT_HYSTERESIS, FW_MODE_CURRENT_ADAPTIVE}) {
+        fixture(mode);
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+        assert(session.currentPreloadActive && mock::valve);
+        pressure(-400);
+        tick();
+        assert(fwControllerSetTargetPressure(&config, &session, -400));
+        const int32_t target = session.currentHoldPressureHpa;
+        assert(session.currentHoldPressureValid && !session.currentPreloadActive);
+        pressure(-100);
+        tick();
+        assert(session.pumpActive);
+        pressure(-500);
+        tick();
+        assert(!session.pumpActive && !session.temporaryPumpDisabled);
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+        assert(session.temporaryPumpDisabled && !session.currentPreloadActive);
+        assert(mock::valve && mock::duty == 0U);
+        pressure(-100);
+        tick();
+        assert(!session.pumpActive && mock::duty == 0U);
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+        assert(!session.temporaryPumpDisabled && !session.currentPreloadActive);
+        tick();
+        assert(session.pumpActive && session.currentHoldPressureValid);
+        assert(session.currentHoldPressureHpa == target);
+        ++tests;
+    }
+}
+
+static void testCurrentStop(bool ble)
+{
+    assert(session.currentPreloadActive && session.pumpActive);
+    pressure(-400);
+    tick();
+    const int32_t target = session.currentPressureHpa;
+    if (ble) {
+        assert(command("Pump:0;") == "OK;");
+    } else {
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+    }
+    assert(!session.temporaryPumpDisabled);
+    assert(command("TargetPressure;") == "TargetPressure:" + std::to_string(target) + ";");
+    tick();
+    assert(session.currentHoldPressureValid && !session.currentPreloadActive);
+    assert(session.currentHoldPressureHpa == target && !session.pumpActive);
+    pressure(-100);
+    tick();
+    assert(session.pumpActive && !session.currentPreloadActive);
+    if (ble) {
+        assert(command("Pump:0;") == "OK;");
+    } else {
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+    }
+    assert(!session.pumpActive && mock::duty == 0U);
+    assert(session.currentHoldPressureValid && session.currentHoldPressureHpa == target);
+    assert(command("Pump:0;") == "OK;");
+    assert(command("TargetPressure;") == "TargetPressure:" + std::to_string(target) + ";");
+    assert(session.currentHoldPressureValid && session.currentHoldPressureHpa == target);
+    tick();
+    assert(session.temporaryPumpDisabled && !session.pumpActive);
+    pressure(-500);
+    tick();
+    if (ble) {
+        assert(command("Pump:1;") == "OK;");
+    } else {
+        assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+    }
+    assert(!session.temporaryPumpDisabled && !session.currentPreloadActive);
+    assert(!session.pumpActive && mock::duty == 0U);
+    tick();
+    assert(!session.pumpActive);
+    assert(command("Pump:1;") == "OK;");
+    assert(!session.currentPreloadActive && !session.pumpActive && mock::duty == 0U);
+    assert(session.currentHoldPressureValid && session.currentHoldPressureHpa == target);
+    pressure(-100);
+    tick();
+    assert(session.pumpActive && !session.currentPreloadActive);
+    assert(session.currentHoldPressureHpa == target);
+    const uint32_t duty = mock::duty;
+    assert(command("Pump:1;") == "OK;");
+    assert(!session.currentPreloadActive && mock::duty == duty);
+    assert(command("Pump:0;") == "OK;");
+    ++tests;
+}
+
+static void testCurrentOpenValveStart()
+{
+    for (const char *mode : {"Mode:current_hysteresis;", "Mode:current_adaptive;"}) {
+        pressure(-200);
+        tick();
+        assert(command(mode) == "OK;");
+        assert(command("TargetPressure;") == "TargetPressure:" + std::to_string(session.currentPressureHpa) + ";");
+        assert(session.currentHoldPressureValid && !session.valveActive);
+        assert(!fwControllerSetPumpCommand(&config, &session, true));
+        assert(!session.currentPreloadActive && !mock::valve && mock::duty == 0U);
+        assert(command("Valve:0;") == "OK;");
+        assert(!session.currentHoldPressureValid);
+        for (bool ble : {false, true}) {
+            assert(command("Pump:0;") == "OK;");
+            assert(!session.currentHoldPressureValid && !mock::valve);
+            if (ble) {
+                assert(command("Pump:1;") == "OK;");
+            } else {
+                assert(fwControllerHandleRf(&config, &session, SYS_RF_BUTTON_A));
+            }
+            tick();
+            assert(session.currentPreloadActive && !session.currentHoldPressureValid);
+            assert(session.pumpActive && session.valveActive && mock::valve);
+            assert(mock::duty == FW_PUMP_PWM_MAX_DUTY);
+            testCurrentStop(ble);
+            assert(!session.currentPreloadActive && session.currentHoldPressureValid);
+            assert(!session.pumpActive && mock::valve && mock::duty == 0U);
+            assert(command("TargetPressure:300;") == "OK;");
+            assert(command("TargetPressure;") == "TargetPressure:300;");
+            tick();
+            assert(session.temporaryPumpDisabled && !session.pumpActive);
+            assert(session.currentHoldPressureHpa == 300 && !session.currentPreloadActive);
+            assert(command("Valve:0;") == "OK;");
+            assert(command("TargetPressure;") == "ERR:no_target;");
+            pressure(0);
+            tick();
+            assert(!mock::valve && !session.currentHoldPressureValid);
+            ++tests;
+        }
+        assert(command("Pump:1;") == "OK;");
+        assert(session.currentPreloadActive && session.pumpActive);
+        assert(command("TargetPressure:0;") == "OK;");
+        assert(command("TargetPressure;") == "TargetPressure:0;");
+        assert(!session.currentPreloadActive && !session.temporaryPumpDisabled);
+        assert(session.currentHoldPressureValid && session.currentHoldPressureHpa == 0);
+        tick();
+        assert(!session.pumpActive && mock::duty == 0U);
+        assert(command("Valve:0;") == "OK;");
+        ++tests;
+    }
+    assert(command("Mode:manual;") == "OK;");
+}
+
 static void testBle()
 {
     fixture();
@@ -291,9 +514,12 @@ static void testBle()
     BluetoothCommandAPI::loop();
     testManualTransitions(false);
     testManualTransitions(true);
-    mock::expectOpenValvePumping = true;
+    testTargetOpenValveStart("Mode:target_oneshot;");
+    testTargetOpenValveStart("Mode:target_hysteresis;");
+    testTargetOpenValveStart("Mode:automatic;");
+    testTargetOpenValveStart("Mode:target_adaptive;");
+    testCurrentOpenValveStart();
     assert(command("Pump:1;Valve:0;CalibrationActive:1;") == "OK;OK;OK;");
-    mock::expectOpenValvePumping = false;
     assert(!session.pumpActive && !mock::valve && mock::duty == 0U);
     assert(command("CalibrationActive:0;") == "OK;");
     writeBle("Pump:1;");
@@ -381,12 +607,14 @@ static void testStartup(const char *scenario)
 int main(int argc, char **argv)
 {
     if (argc == 2) { testStartup(argv[1]); return 0; }
-    testOpenValveTimeout();
+    testManualValveEndsSession();
     testTimeouts();
     testTimeoutOptOut();
     testSessionTime();
     testModes();
+    testPressureDirections();
     testPressureAndStorage();
+    testCurrentRfIdlePause();
     testBle();
     testRfAndWatchdog();
     std::printf("PASS: %u firmware regression scenarios\n", tests);

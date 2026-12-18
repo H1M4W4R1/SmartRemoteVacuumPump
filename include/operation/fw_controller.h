@@ -13,3 +13,4 @@ bool fwControllerSetPumpCommand(const FwConfig *config, FwSession *session, bool
 bool fwControllerSetValve(const FwConfig *config, FwSession *session, bool active);
 bool fwControllerRunCalibration(FwConfig *config, FwSession *session);
 bool fwControllerCaptureCurrentPressure(FwSession *session);
+bool fwControllerSetTargetPressure(FwConfig *config, FwSession *session, int32_t targetHpa);

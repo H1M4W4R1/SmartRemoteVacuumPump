@@ -1,18 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 490" width="900" height="490" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 930" width="900" height="930" role="img">
 <title>03   /   target_hysteresis · automatic · target_adaptive</title>
 <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435874"/></marker></defs>
 <rect width="100%" height="100%" rx="16" fill="#f7fafc"/>
 <g font-family="Arial, sans-serif" text-anchor="middle" fill="#182c46">
 <text x="450" y="37" font-size="21" font-weight="bold">03   /   target_hysteresis · automatic · target_adaptive</text>
-<rect x="55" y="80" width="250" height="70" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/><text x="180" y="110" font-size="18" font-weight="bold">Regulacja wyłączona</text><text x="180" y="134" font-size="16">Zawór otwarty</text>
-<rect x="595" y="80" width="250" height="70" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/><text x="720" y="110" font-size="18" font-weight="bold">Regulacja aktywna</text><text x="720" y="134" font-size="16">Zawór otwarty</text>
-<rect x="55" y="345" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="375" font-size="18" font-weight="bold">Regulacja wyłączona</text><text x="180" y="399" font-size="16">Zawór zamknięty</text>
-<rect x="595" y="345" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="375" font-size="18" font-weight="bold">Regulacja aktywna</text><text x="720" y="399" font-size="16">Zawór zamknięty</text>
-<path d="M595 115H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="103" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Wyłącz regulację</text>
-<path d="M105 150V345" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="105" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zamknij zawór</text>
-<path d="M255 345V150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="255" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz zawór</text>
-<path d="M645 150V345" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="645" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zamknij zawór</text>
-<path d="M795 345V150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="795" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz zawór</text>
-<path d="M305 363H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="350" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Włącz regulację</text>
-<path d="M595 397H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="422" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Wyłącz regulację</text>
+<rect x="325" y="70" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="450" y="100" font-size="18" font-weight="bold">Regulacja wyłączona</text><text x="450" y="124" font-size="16">Zawór otwarty</text>
+<rect x="55" y="305" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="335" font-size="18" font-weight="bold">Regulacja wyłączona</text><text x="180" y="359" font-size="16">Zawór zamknięty</text>
+<rect x="595" y="305" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="335" font-size="18" font-weight="bold">Regulacja aktywna</text><text x="720" y="359" font-size="16">Zawór zamknięty</text>
+<path d="M360 140L180 305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="233" y="205" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:1;</text>
+<path d="M270 305L415 140" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="366" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text>
+<path d="M575 105H805V305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="690" y="91" font-size="16">A lub Pump:1;</text>
+<text x="690" y="128" font-size="15" fill="#334862">Zawór zamknie się sam</text>
+<path d="M720 305L540 140" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="666" y="210" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text>
+<path d="M305 323H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="310" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:1;</text>
+<path d="M595 357H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="383" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:0;</text>
+<text x="450" y="426" font-size="16" font-weight="bold">Otwarcie zaworu wyłącza regulację. Samo zamknięcie zaworu jej nie wznawia.</text>
+<rect x="24" y="455" width="852" height="315" rx="14" fill="#eaf1f7"/>
+<text x="450" y="490" font-size="19" font-weight="bold">target_hysteresis · automatic</text>
+<text x="450" y="517" font-size="16">Regulacja aktywna i zawór zamknięty — automatyczne przejścia silnika</text>
+<rect x="48" y="586" width="205" height="66" rx="12" fill="#fff" stroke="#637996" stroke-width="2"/>
+<rect x="647" y="586" width="205" height="66" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/>
+<g font-size="17" font-weight="bold">
+<text x="150" y="625">Pompa stoi</text>
+<text x="750" y="625">Pompa pracuje</text>
+</g>
+<g fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)">
+<path d="M253 602H647"/>
+<path d="M647 636H253"/>
+</g>
+<g font-size="16">
+<text x="450" y="563" font-weight="bold">Przekroczony próg wznowienia</text>
+<text x="450" y="587">T ≤ 0: p > T + D     ·     T > 0: p &lt; T − D</text>
+<text x="450" y="662" font-weight="bold">Cel osiągnięty lub przekroczony</text>
+<text x="450" y="686">T ≤ 0: p ≤ T     ·     T > 0: p ≥ T</text>
+<text x="450" y="728">W paśmie histerezy pompa zachowuje poprzedni stan.</text>
+<text x="450" y="753" fill="#435874">p — pomiar     ·     T — cel     ·     D — szerokość histerezy</text>
+</g>
+<rect x="24" y="785" width="852" height="126" rx="14" fill="#eaf1f7"/>
+<text x="450" y="814" font-size="18" font-weight="bold">target_adaptive • regulator aktywny i zawór zamknięty</text>
+<text x="450" y="841" font-size="16">PWM = 0 zatrzymuje silnik. Dodatnie PWM uruchamia go ponownie bez polecenia.</text>
+<text x="450" y="866" font-size="16">W obu trybach A lub Pump:0; podczas aktywnej regulacji wstrzymuje automatyczne wznowienie.</text>
+<text x="450" y="891" font-size="16">MaxPumping zatrzymuje silnik. MaxSession dodatkowo otwiera zawór.</text>
 </g></svg>

@@ -25,7 +25,7 @@ int32_t fwControllerCommonPumpDutyX1000(void)
     return g_pumpDutyX1000;
 }
 
-bool fwControllerCommonApplyOutputs(FwSession *session, bool allowOpenValve)
+bool fwControllerCommonApplyOutputs(FwSession *session)
 {
     bool ok = false;
     assert(session != nullptr);
@@ -38,12 +38,12 @@ bool fwControllerCommonApplyOutputs(FwSession *session, bool allowOpenValve)
         session->pumpActive = false;
         session->valveActive = false;
     }
-    if ((!allowOpenValve && !session->valveActive) || session->pumpLimitReached) {
+    if (!session->valveActive || session->pumpLimitReached) {
         session->pumpActive = false;
     }
-    // Set the requested valve position before driving the motor.
+    // Close before driving the motor and stop PWM before opening.
     if (session->pumpActive) {
-        ok = sysOutputsSetValve(session->valveActive);
+        ok = sysOutputsSetValve(true);
         ok = sysOutputsSetPumpDutyX1000(ok ? g_pumpDutyX1000 : 0L) && ok;
     } else {
         ok = sysOutputsSetPumpDutyX1000(0L);
@@ -113,6 +113,14 @@ int32_t fwControllerCommonClampInt32(int32_t value, int32_t minimum, int32_t max
     return value;
 }
 
+int32_t fwControllerCommonPressureError(int32_t pressureHpa, int32_t targetHpa)
+{
+    assert((pressureHpa > -2000L) && (pressureHpa < 2000L));
+    assert((targetHpa > -2000L) && (targetHpa < 2000L));
+    // Positive error requests pumping. A zero target uses the vacuum port.
+    return (targetHpa > 0L) ? (targetHpa - pressureHpa) : (pressureHpa - targetHpa);
+}
+
 bool fwControllerCommonPressureReached(const FwConfig *config, int32_t pressureHpa)
 {
     assert(config != nullptr);
@@ -141,18 +149,16 @@ bool fwControllerCommonPressureReachedAt(const FwConfig *config, int32_t pressur
         return false;
     }
     assert(config->pressureDeadzoneHpa >= 0L);
-    return pressureHpa <= targetHpa;
+    return fwControllerCommonPressureError(pressureHpa, targetHpa) <= 0L;
 }
 
 bool fwControllerCommonPressureBelowRestartAt(const FwConfig *config, int32_t pressureHpa, int32_t targetHpa)
 {
-    int32_t restartPressure = 0L;
     assert(config != nullptr);
     assert(pressureHpa < 2000L);
     if (config == nullptr) {
         return false;
     }
     assert(config->pressureDeadzoneHpa >= 0L);
-    restartPressure = targetHpa + config->pressureDeadzoneHpa;
-    return pressureHpa > restartPressure;
+    return fwControllerCommonPressureError(pressureHpa, targetHpa) > config->pressureDeadzoneHpa;
 }

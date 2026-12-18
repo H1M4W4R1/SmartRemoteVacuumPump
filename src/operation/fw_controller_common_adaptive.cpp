@@ -21,16 +21,6 @@ void fwControllerCommonAdaptiveInvalidate(void)
     g_adaptiveIntegralHpaMs = 0L;
 }
 
-static int32_t fwControllerAdaptiveError(const FwConfig *config, int32_t pressureHpa, int32_t targetHpa)
-{
-    assert(config != nullptr);
-    assert(pressureHpa < 2000L);
-    if (config == nullptr) {
-        return 0L;
-    }
-    return pressureHpa - targetHpa;
-}
-
 static bool fwControllerAdaptiveReset(const FwConfig *config, int32_t pressureHpa, int32_t targetHpa)
 {
     assert(config != nullptr);
@@ -39,7 +29,7 @@ static bool fwControllerAdaptiveReset(const FwConfig *config, int32_t pressureHp
         return false;
     }
     g_adaptiveLastMs = millis();
-    g_adaptiveLastErrorHpa = fwControllerAdaptiveError(config, pressureHpa, targetHpa);
+    g_adaptiveLastErrorHpa = fwControllerCommonPressureError(pressureHpa, targetHpa);
     g_adaptiveIntegralHpaMs = 0L;
     g_adaptiveResponseX1000 = FW_ADAPTIVE_RESPONSE_START_X1000;
     g_adaptiveLeakX1000 = 0L;
@@ -173,7 +163,7 @@ static bool fwControllerAdaptivePollAt(FwConfig *config, FwSession *session, int
     elapsedMs = nowMs - g_adaptiveLastMs;
     elapsedMs = (elapsedMs == 0UL) ? 1UL : elapsedMs;
     elapsedMs = (elapsedMs > 1000UL) ? 1000UL : elapsedMs;
-    errorHpa = fwControllerAdaptiveError(config, pressureHpa, targetHpa);
+    errorHpa = fwControllerCommonPressureError(pressureHpa, targetHpa);
     if (session->temporaryPumpDisabled) {
         g_adaptiveIntegralHpaMs = 0L;
         ok = fwControllerAdaptiveCalibrate(config, session, errorHpa, elapsedMs);

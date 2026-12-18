@@ -12,10 +12,10 @@ bool sysOutputsInit(void)
     assert(FW_PIN_PUMP_OUT >= 0);
     assert(FW_PIN_VALVE_OUT >= 0);
     assert(FW_PUMP_PWM_MAX_DUTY > 0UL);
-    digitalWrite(FW_PIN_VALVE_OUT, FW_OUTPUT_INACTIVE_LEVEL);
-    pinMode(FW_PIN_VALVE_OUT, OUTPUT);
     digitalWrite(FW_PIN_PUMP_OUT, FW_OUTPUT_INACTIVE_LEVEL);
     pinMode(FW_PIN_PUMP_OUT, OUTPUT);
+    digitalWrite(FW_PIN_VALVE_OUT, FW_OUTPUT_INACTIVE_LEVEL);
+    pinMode(FW_PIN_VALVE_OUT, OUTPUT);
     ok = ledcAttach(FW_PIN_PUMP_OUT, FW_PUMP_PWM_FREQUENCY_HZ, FW_PUMP_PWM_RESOLUTION_BITS);
     g_pwmAttached = ok;
     if (!ok) {

@@ -7,17 +7,17 @@ This project is a direct upgrade of previous one available <a href="https://gith
 Firmware controls a normally-open valve and three parallel 555-type pumps using cheap -100 to 100kPa pressure sensor as feedback.
 Pumps can be controlled using 433MHz ASK remote or using BLE.
 
-Current version: `3.0.2`
+Current version: `4.0.0`
 
 ## Controls
 
 Button A controls the pump:
 
 - If the pump is off, button A starts the pump.
-- In manual mode, button A and BLE `Pump:1;` also lock the valve before starting the pump.
-- In automatic modes, button A does not change valve state.
+- In `manual` and all `target_*` modes, a start command from button A or BLE `Pump:1;` closes the valve before starting the pump.
 - In `target_hysteresis` and `target_adaptive`, button A follows the virtual controller state, so it suspends the controller even when the physical pump is currently idle at target pressure.
-- In `current_hysteresis` and `current_adaptive`, button A starts preload when the physical pump is off and captures the current pressure when stopping the pump.
+- In `current_hysteresis` and `current_adaptive`, with no saved target, A or BLE `Pump:1;` starts preload. With the valve open, this command closes it automatically only if no target is stored. A stored target (including 0 hPa) blocks an open-valve start. A or `Pump:0;` ends preload, captures the latest measurement and immediately enables pressure maintenance.
+- During pressure maintenance with the valve closed in either current mode, A or `Pump:0;` pauses regulation and preserves the target even when the motor is idle. Repeated `Pump:1;` commands during active maintenance leave the controller running at the same target. A or `Pump:1;` resumes from pause with the same target. The controller checks pressure before driving the motor.
 - In target modes, if the pump or virtual controller is running, button A stops it and marks the pump as temporarily disabled.
 - In target modes, pressing button A again manually reactivates the pump and clears temporary disable.
 
@@ -25,9 +25,9 @@ Button B controls the valve:
 
 - Button B toggles the valve lock.
 - Button B is ignored when valve remote control is disabled.
-- In `manual`, button B and BLE `Valve:0;` (open) or `Valve:1;` (close) leave the motor running or stopped as it was. Stopping the motor with A or `Pump:0;` leaves the valve in its current position.
+- In `manual`, opening the valve with B or `Valve:0;` stops the motor first. Closing the valve alone does not restart it. Stopping the motor with A or `Pump:0;` leaves the valve in its current position.
 - Automatic target and current modes only run the pump while the valve is locked.
-- In automatic modes, opening the valve immediately stops the motor.
+- In automatic modes, opening the valve immediately stops the motor. In `target_hysteresis` and `target_adaptive` it also disables regulation even if the motor is idle. Closing the valve alone does not resume control. Press A once or send `Pump:1;` to restart.
 
 ## Modes
 
@@ -35,15 +35,30 @@ Button B controls the valve:
 
 `manual` lets the user control pump and valve directly.
 
+### Automatic pressure direction
+
+Connect the matching pump port before starting. Firmware selects the control direction from target **T**. It cannot detect or switch the hose connection. Changing the sign of the measured pressure **p** during regulation does not change direction.
+
+| Target T | Pump port | Stop at | Hysteresis restart | PID error |
+|---|---|---|---|---|
+| T ≤ 0 hPa | Suction | p ≤ T | p > T + D | p − T |
+| T > 0 hPa | Discharge | p ≥ T | p < T − D | T − p |
+
+**D** is `PressureDeadzone`. At +500 hPa with D = 50 hPa the pump stops at +500 hPa and restarts below +450 hPa. At zero the controller can reduce positive pressure toward atmosphere. It cannot raise negative pressure toward zero.
+
+The `target_*` modes use `TargetPressure`. The `current_*` modes use the saved measurement or the value written via `TargetPressure`. A new capture near atmospheric pressure can change direction. Preload runs at full power until stopped or interrupted. Check the captured value before relying on automatic maintenance.
+
+### Automatic modes
+
 `target_oneshot` stops pumping when target pressure is reached. If the user manually disables the pump, the firmware waits for manual reactivation before continuing in `target_oneshot`.
 
-`target_hysteresis` stops pumping when target pressure is reached and restarts when pressure moves outside the configured deadzone. If the user manually disables the pump, the firmware waits for manual reactivation before continuing in `target_hysteresis`.
+`target_hysteresis` keeps the controller active when the motor stops at the target. With the valve closed, the motor restarts automatically only beyond the restart threshold in the table above. At the threshold itself the motor retains its previous state. Pressing A while the controller is active or sending `Pump:0;` suspends automatic restart until reactivation.
 
 `target_adaptive` uses PWM pump drive with an adaptive PID loop to hold the configured target pressure. It continuously estimates chamber response while pumping and leak/drift while idle, then adjusts pump duty at runtime for chambers that vary between usages.
 
-`current_hysteresis` works like `target_hysteresis`, but it uses the pressure captured when the pump is stopped over BLE or RF instead of the configured target pressure.
+`current_hysteresis` works like `target_hysteresis`, but it uses the target captured at mode selection, measured at the end of preload or set via BLE.
 
-`current_adaptive` works like `target_adaptive`, but it uses the pressure captured when the pump is stopped over BLE or RF instead of the configured target pressure.
+`current_adaptive` works like `target_adaptive`, but it uses the target captured at mode selection, measured at the end of preload or set via BLE.
 
 Changing mode first stops the motor. Target modes require an explicit pump start after a mode change. Selecting a current mode captures the measured pressure and arms maintenance of that pressure. Opening the valve clears the captured pressure.
 
@@ -59,7 +74,7 @@ Version 3.0.0 uses calibrated ADC millivolts instead of scaling raw counts again
 
 ## Timeout and fault behavior
 
-`PumpTimeoutLatch` defaults to `1` on every boot. Pumping time accumulates while the motor runs, including with the valve open. Reaching `MaxPumping` stops the motor without changing the valve position. Restart is blocked until the session ends with the motor stopped and the valve open.
+`PumpTimeoutLatch` defaults to `1` on every boot. Pumping time accumulates across motor runs while the valve remains closed. Reaching `MaxPumping` stops the motor without changing the valve position. Restart is blocked until the session ends with the motor stopped and the valve open.
 
 For the requested exceptional behavior, send `PumpTimeoutLatch:0;`. Pumping time then resets whenever the motor stops, including a timeout. BLE/RF may explicitly restart it, and automatic maintenance may restart on a later control iteration. Disabling the latch also clears an existing pumping-timeout latch. This setting is not saved in NVS; query it with `PumpTimeoutLatch;`.
 
@@ -67,7 +82,7 @@ For the requested exceptional behavior, send `PumpTimeoutLatch:0;`. Pumping time
 
 Invalid sensor feedback, initialization failures, output failures, or configuration-save failures stop the motor and open the normally-open valve. Commands are blocked after a latched subsystem fault; the watchdog may reset the board. `DefaultOn` is honored only on a power-on reset, after successful initialization and a valid pressure reading; watchdog, software, and brownout resets leave the outputs off.
 
-No independent maximum-vacuum cutoff is implemented, per the hardware requirement. Target validation covers the vacuum sensor/control range, not an equipment safety rating. See [the review and bench checklist](SAFETY_REVIEW.MD).
+There is no independent pressure or vacuum cutoff. The accepted target range does not establish equipment pressure limits. See [the review and bench checklist](SAFETY_REVIEW.MD).
 
 ## BLE
 
@@ -127,6 +142,12 @@ MaximumPressure:[hPa];
 
 Configuration values are never sent through NX. Query their commands to receive their current values through RX.
 
+### Target pressure in current modes
+
+In `current_hysteresis` and `current_adaptive`, `TargetPressure;` reads the saved target even while paused. Opening the valve clears that target. The query then returns `ERR:no_target;` instead of a stale value. A saved zero returns `TargetPressure:0;`.
+
+Writing `TargetPressure:-350;` sets the target to −350 hPa and ends preload. A paused pump stays paused. If active, the controller evaluates the new target on its next cycle. The write also updates the configured target for `target_*` modes.
+
 ### Errors
 
 All errors are returned through RX as `ERR:error_type;`.
@@ -135,6 +156,7 @@ All errors are returned through RX as `ERR:error_type;`.
 |------------|---------|
 | `invalid_arguments` | The command has an unsupported number of data fields. |
 | `invalid_value` | The value is not valid for the command. |
+| `no_target` | No saved pressure target in the selected current mode. |
 | `out_of_range` | A numeric value is outside the allowed range. |
 | `operation_failed` | The requested controller or persistent-storage action failed. |
 | `unknown_command` | The BLECommand transport received an unregistered command name. |
@@ -193,11 +215,52 @@ These tests compile the production sources against deterministic peripheral subs
 
 ## Versioning
 
-This project uses semantic versioning. The current released version is `3.0.2`.
+This project uses semantic versioning. The current released version is `4.0.0`.
 
 When firmware behavior, BLE values, or user-facing documentation changes, update both the current version above and the newest changelog entry in this file. Keep changelog entries newest first.
 
 ## Changelog
+
+### 4.0.0 - 2026-12-18
+
+- In both current modes, `Pump:1;` with a saved target resumes or maintains regulation without restarting preload. Writing `TargetPressure` ends preload and preserves a pause.
+- Breaking BLE change in current modes: `TargetPressure;` reads the saved target or returns `ERR:no_target;` after the valve opens. Zero is a valid target.
+
+### 3.1.8 - 2026-12-18
+
+- Manual RF and BLE valve opening now stops the pump first. Closing the valve alone leaves the motor off. Initialization also sets the pump output inactive before the valve output.
+
+### 3.1.7 - 2026-12-18
+
+- In `target_hysteresis` (including `automatic`) and `target_adaptive`, accepted pump starts close an open valve before driving the motor. Opening the valve disables regulation until the next explicit start.
+
+### 3.1.6 - 2026-12-18
+
+- Fixed button A in both current modes. It now pauses pressure maintenance even when the motor is idle at the target. Pressing A again resumes the same target.
+
+### 3.1.5 - 2026-12-18
+
+- In both current modes, RF and BLE stop commands capture pressure only when ending preload. Stopping automatic pumping pauses regulation. A or `Pump:1;` resumes with the previous target.
+
+### 3.1.4 - 2026-12-18
+
+- In both current modes, RF and BLE pump starts now close an open valve and begin full-power preload when no pressure target is stored.
+
+### 3.1.3 - 2026-12-18
+
+- Updated the mode diagrams to distinguish operator commands, automatic motor stops, restart conditions and timeouts.
+
+### 3.1.2 - 2026-12-18
+
+- Clarified automatic motor stop and restart conditions in the target hysteresis diagram and distinguished them from RF and BLE commands.
+
+### 3.1.1 - 2026-12-18
+
+- In `target_oneshot`, starting the pump by RF or BLE now closes an open valve before driving the motor.
+
+### 3.1.0 - 2026-12-18
+
+- Support positive pressure in all automatic modes. Positive targets select pressure increase. Zero and negative targets select vacuum. Updated diagrams and tests for both directions.
 
 ### 3.0.2 - 2026-12-18
 

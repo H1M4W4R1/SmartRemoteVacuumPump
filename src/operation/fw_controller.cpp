@@ -66,35 +66,59 @@ bool fwControllerSetPump(FwSession *session, bool active, bool manual)
     return fwControllerCommonApplyOutputs(session);
 }
 
+bool fwControllerSetTargetPressure(FwConfig *config, FwSession *session, int32_t targetHpa)
+{
+    assert(config != nullptr);
+    assert(session != nullptr);
+    if ((config == nullptr) || (session == nullptr)
+        || (targetHpa < FW_MIN_TARGET_HPA) || (targetHpa > FW_MAX_TARGET_HPA)) {
+        return false;
+    }
+    if (fwControllerModeIsCurrent(config->mode)) {
+        if (session->pumpActive && !fwControllerSetPump(session, false, false)) {
+            return false;
+        }
+        fwControllerCommonAdaptiveInvalidate();
+        session->currentPreloadActive = false;
+        session->currentHoldPressureHpa = targetHpa;
+        session->currentHoldPressureValid = true;
+    }
+    config->targetPressureHpa = targetHpa;
+    return true;
+}
+
 bool fwControllerSetPumpCommand(const FwConfig *config, FwSession *session, bool active)
 {
-    bool ok = false;
     assert(config != nullptr);
     assert(session != nullptr);
     if ((config == nullptr) || (session == nullptr)) {
         return false;
     }
     fwControllerTimeAccount(session);
-    fwControllerCommonAdaptiveInvalidate();
     if (active && (config->calibrationActive || session->faultLatched || !session->pressureValid
         || session->pumpLimitReached || (session->currentSessionSeconds >= config->maxSessionSeconds)
         || (session->currentPumpingSeconds >= config->maxPumpingSeconds))) {
         return false;
     }
-    if (fwControllerModeIsCurrent(config->mode) && !active) {
+    const bool currentMode = fwControllerModeIsCurrent(config->mode);
+    if (currentMode && active && session->currentHoldPressureValid) {
+        if (!session->valveActive) {
+            return false;
+        }
+        // A repeated start must preserve the target, PWM and adaptive history.
         session->temporaryPumpDisabled = false;
-        ok = fwControllerCaptureCurrentPressure(session);
-        ok = fwControllerSetPump(session, false, false) && ok;
-        return ok;
+        return true;
     }
-    if ((config->mode != FW_MODE_MANUAL) && active && !session->valveActive) {
-        Serial.println("CTRL: pump start blocked, valve unlocked");
-        return false;
+    fwControllerCommonAdaptiveInvalidate();
+    if (currentMode && !active && session->currentPreloadActive && session->pumpActive) {
+        const bool captured = fwControllerCaptureCurrentPressure(session);
+        session->temporaryPumpDisabled = !captured;
+        return fwControllerSetPump(session, false, false) && captured;
     }
-    if (active && (config->mode == FW_MODE_MANUAL)) {
+    if (active && !session->valveActive) {
         session->valveActive = true;
     }
-    if (fwControllerModeIsCurrent(config->mode)) {
+    if (currentMode) {
         session->currentPreloadActive = active;
     }
     return fwControllerSetPump(session, active, true);
@@ -116,10 +140,13 @@ bool fwControllerSetValve(const FwConfig *config, FwSession *session, bool activ
     }
     session->valveActive = active;
     if (!active) {
+        if (fwControllerModeIsVirtualActive(config->mode)) {
+            session->temporaryPumpDisabled = true;
+        }
         session->currentPreloadActive = false;
         session->currentHoldPressureValid = false;
     }
-    if (!active && session->pumpActive && (config->mode != FW_MODE_MANUAL)) {
+    if (!active && session->pumpActive) {
         session->pumpActive = false;
         ok = fwControllerCommonSetPumpDutyX1000(0L);
         if (!ok) {
@@ -128,7 +155,7 @@ bool fwControllerSetValve(const FwConfig *config, FwSession *session, bool activ
         Serial.println("CTRL: pump hold, valve unlocked");
     }
     Serial.printf("CTRL: valve=%u\n", active ? 1U : 0U);
-    return fwControllerCommonApplyOutputs(session, config->mode == FW_MODE_MANUAL);
+    return fwControllerCommonApplyOutputs(session);
 }
 
 static bool fwControllerUpdatePressureStats(FwSession *session, int32_t pressureHpa)
@@ -206,7 +233,10 @@ static bool fwControllerRemotePumpActive(const FwConfig *config, const FwSession
     if ((config == nullptr) || (session == nullptr)) {
         return false;
     }
-    if (fwControllerModeIsVirtualActive(config->mode)) {
+    // A maintained target remains active between automatic motor runs.
+    const bool maintainingCurrent = fwControllerModeIsCurrent(config->mode)
+        && session->valveActive && session->currentHoldPressureValid && !session->currentPreloadActive;
+    if (maintainingCurrent || fwControllerModeIsVirtualActive(config->mode)) {
         return !session->temporaryPumpDisabled;
     }
     return fwControllerManualRemotePumpActive(session);
@@ -228,12 +258,10 @@ bool fwControllerHandleRf(FwConfig *config, FwSession *session, SysRfButton butt
             Serial.println("RF: button A accepted, manual pump suspend");
             return ok;
         }
-        if (config->mode == FW_MODE_MANUAL) {
-            Serial.println("RF: button A accepted, pump start and valve lock");
-        } else {
-            Serial.println("RF: button A accepted, pump start");
-        }
         ok = fwControllerSetPumpCommand(config, session, true);
+        if (ok) {
+            Serial.println("RF: button A accepted, start or resume");
+        }
     }
     if ((button == SYS_RF_BUTTON_B) && !config->valveRemoteDisabled) {
         ok = fwControllerSetValve(config, session, !session->valveActive) && ok;

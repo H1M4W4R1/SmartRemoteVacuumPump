@@ -477,8 +477,16 @@ static void bleTargetPressure(const char *const *data)
     int32_t value = 0L;
     assert(data != nullptr);
     assert(g_config != nullptr);
+    assert(g_session != nullptr);
     if (bleHasNoData(data)) {
-        if (!bleReplyInt("TargetPressure", g_config->targetPressureHpa)) { Serial.println("BLE: reply queue full"); }
+        const bool current = (g_config->mode == FW_MODE_CURRENT_HYSTERESIS)
+            || (g_config->mode == FW_MODE_CURRENT_ADAPTIVE);
+        if (current && !g_session->currentHoldPressureValid) {
+            bleSendError("no_target");
+            return;
+        }
+        value = current ? g_session->currentHoldPressureHpa : g_config->targetPressureHpa;
+        if (!bleReplyInt("TargetPressure", value)) { Serial.println("BLE: reply queue full"); }
         return;
     }
     if (!bleHasOneData(data) || !bleParseInt32(data[0], &value)) {
@@ -489,7 +497,10 @@ static void bleTargetPressure(const char *const *data)
         bleSendError("out_of_range");
         return;
     }
-    g_config->targetPressureHpa = value;
+    if (!fwControllerSetTargetPressure(g_config, g_session, value)) {
+        bleSendError("operation_failed");
+        return;
+    }
     bleSendOk();
 }
 

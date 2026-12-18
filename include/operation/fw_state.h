@@ -18,6 +18,7 @@ struct FwConfig {
     FwMode mode;
     bool pumpRemoteDisabled;
     bool valveRemoteDisabled;
+    uint32_t rfDebounceMs;
     int32_t targetPressureHpa;
     bool defaultOn;
     bool calibrationActive;
@@ -49,6 +50,7 @@ struct FwSession {
 bool fwStateInit(FwConfig *config, FwSession *session);
 bool fwConfigLoad(FwConfig *config);
 bool fwConfigSave(const FwConfig *config);
+bool fwConfigSetRfDebounce(FwConfig *config, uint32_t debounceMs);
 bool fwConfigRequestSave(FwConfig *config);
 bool fwConfigSaveIfPending(FwConfig *config);
 bool fwPressureCalibrationSave(FwConfig *config, int32_t dividerMultiplierX1000);

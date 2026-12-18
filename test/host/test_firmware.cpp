@@ -657,12 +657,47 @@ static void testCaptureBounds()
     assert(command("Mode:manual;TargetPressure:-500;") == "OK;OK;");
 }
 
+static void testBleRfDebounce()
+{
+    assert(command("RfDebounce;") == "RfDebounce:250;");
+    assert(command("RfDebounce:49;") == "ERR:out_of_range;");
+    assert(command("RfDebounce:5001;") == "ERR:out_of_range;");
+    assert(command("RfDebounce:-1;") == "ERR:out_of_range;");
+    assert(command("RfDebounce:abc;") == "ERR:invalid_value;");
+    assert(command("RfDebounce:50;") == "OK;");
+    assert(command("RfDebounce:5000;") == "OK;");
+    assert(command("rfdebounce:150;") == "OK;");
+    assert(command("RfDebounce:150;") == "OK;");
+    assert(mock::debounceWrites == 3U && mock::storedDebounce == 150U);
+    assert(sysRfInit());
+    SysRfButton button = SYS_RF_BUTTON_NONE;
+    for (unsigned gap : {5000U, 149U, 150U}) {
+        mock::rfCode = FW_RF_BUTTON_A_CODES[0];
+        mock::rfAvailable = true;
+        mock::now += gap;
+        assert(sysRfPoll(&button, config.rfDebounceMs));
+        assert(button == (gap == 149U ? SYS_RF_BUTTON_NONE : SYS_RF_BUTTON_A));
+    }
+    FwConfig loaded{};
+    assert(fwConfigLoad(&loaded) && loaded.rfDebounceMs == 150U);
+    mock::prefsWrite = false;
+    assert(command("RfDebounce:400;") == "ERR:operation_failed;");
+    mock::prefsWrite = true;
+    assert(command("RfDebounce;") == "RfDebounce:150;");
+    assert(mock::storedDebounce == 150U);
+    mock::storedDebounce = 5001U;
+    assert(fwConfigLoad(&loaded) && loaded.rfDebounceMs == 250U);
+    assert(command("RfDebounce:250;") == "OK;");
+    ++tests;
+}
+
 static void testBle()
 {
     fixture();
     assert(sysBleInit(&config, &session));
     BLEDevice::server.callbacks->onConnect(&BLEDevice::server);
     BluetoothCommandAPI::loop();
+    testBleRfDebounce();
     testManualTransitions(false);
     testManualTransitions(true);
     testLiveZeroLimits();
@@ -717,6 +752,38 @@ static void testBle()
     ++tests;
 }
 
+static void testManualRfRepeat()
+{
+    fixture();
+    assert(sysRfInit());
+    struct Frame { unsigned long code; uint32_t gap; SysRfButton button; bool pump; bool closed; };
+    const unsigned long a = FW_RF_BUTTON_A_CODES[0];
+    const unsigned long b = FW_RF_BUTTON_B_CODES[0];
+    const Frame frames[] = {
+        {a, 1100U, SYS_RF_BUTTON_A, true, true},
+        {a, 200U, SYS_RF_BUTTON_NONE, true, true},
+        {a, 249U, SYS_RF_BUTTON_NONE, true, true},
+        {a, 250U, SYS_RF_BUTTON_A, false, true},
+        {a, 300U, SYS_RF_BUTTON_A, true, true},
+        {b, 50U, SYS_RF_BUTTON_B, false, false},
+        {b, 249U, SYS_RF_BUTTON_NONE, false, false},
+        {b, 250U, SYS_RF_BUTTON_B, false, true}
+    };
+    for (const Frame &frame : frames) {
+        mock::now += frame.gap;
+        mock::rfCode = frame.code;
+        mock::rfAvailable = true;
+        SysRfButton button = SYS_RF_BUTTON_NONE;
+        assert(sysRfPoll(&button, config.rfDebounceMs) && button == frame.button);
+        if (button != SYS_RF_BUTTON_NONE) {
+            assert(fwControllerHandleRf(&config, &session, button));
+        }
+        assert(session.pumpActive == frame.pump && session.valveActive == frame.closed);
+        assert((mock::duty > 0U) == frame.pump && mock::valve == frame.closed);
+    }
+    ++tests;
+}
+
 static void testRfAndWatchdog()
 {
     fixture();
@@ -727,18 +794,18 @@ static void testRfAndWatchdog()
         mock::rfCode = FW_RF_BUTTON_A_CODES[0];
         mock::rfAvailable = true;
         mock::now += 200U;
-        assert(sysRfPoll(&button));
+        assert(sysRfPoll(&button, config.rfDebounceMs));
         assert(button == (i == 0U ? SYS_RF_BUTTON_A : SYS_RF_BUTTON_NONE));
     }
     mock::rfCode = 12345UL;
     mock::rfAvailable = true;
-    assert(sysRfPoll(&button) && button == SYS_RF_BUTTON_NONE);
+    assert(sysRfPoll(&button, config.rfDebounceMs) && button == SYS_RF_BUTTON_NONE);
     mock::rfCode = FW_RF_BUTTON_A_CODES[0];
     mock::rfAvailable = true;
-    assert(sysRfPoll(&button) && button == SYS_RF_BUTTON_NONE);
+    assert(sysRfPoll(&button, config.rfDebounceMs) && button == SYS_RF_BUTTON_NONE);
     mock::now += 1100U;
     mock::rfAvailable = true;
-    assert(sysRfPoll(&button) && button == SYS_RF_BUTTON_A);
+    assert(sysRfPoll(&button, config.rfDebounceMs) && button == SYS_RF_BUTTON_A);
     assert(sysWatchdogInit() && sysWatchdogFeed());
     assert(mock::watchdogFeeds > 0U);
     ++tests;
@@ -771,6 +838,7 @@ int main(int argc, char **argv)
     testPressureAndStorage();
     testCurrentRfIdlePause();
     testBle();
+    testManualRfRepeat();
     testRfAndWatchdog();
     std::printf("PASS: %u firmware regression scenarios\n", tests);
     return 0;

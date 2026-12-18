@@ -9,5 +9,5 @@ enum SysRfButton {
 };
 
 bool sysRfInit(void);
-bool sysRfPoll(SysRfButton *button);
+bool sysRfPoll(SysRfButton *button, uint32_t debounceMs);
 

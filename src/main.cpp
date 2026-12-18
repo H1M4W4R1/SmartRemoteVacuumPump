@@ -63,7 +63,7 @@ void loop()
     }
     // Validate feedback and elapsed limits before accepting new actuator commands.
     ok = fwControllerPoll(&g_config, &g_session);
-    ok = ok && sysRfPoll(&button);
+    ok = ok && sysRfPoll(&button, g_config.rfDebounceMs);
     if (ok && (button != SYS_RF_BUTTON_NONE)) {
         const bool accepted = fwControllerHandleRf(&g_config, &g_session, button);
         if (!accepted) { Serial.println("RF: command rejected"); }

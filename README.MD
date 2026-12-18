@@ -7,7 +7,7 @@ This project is a direct upgrade of previous one available <a href="https://gith
 Firmware controls a normally-open valve and three parallel 555-type pumps using cheap -100 to 100kPa pressure sensor as feedback.
 Pumps can be controlled using 433MHz ASK remote or using BLE.
 
-Current version: `4.0.2`
+Current version: `4.1.0`
 
 ## Controls
 
@@ -31,7 +31,7 @@ Button B controls the valve:
 
 ## Modes
 
-[State transition diagrams for all operating modes (Polish)](docs/tryby.md)
+[State transition diagrams for all operating modes](docs/modes.md)
 
 `manual` lets the user control pump and valve directly.
 
@@ -120,6 +120,7 @@ Write TX packets in the form `Command:data;`. Commands are case-insensitive; the
 | `TargetPressure` | `TargetPressure:-500;` | `TargetPressure:[hPa];` | Integer `-1000` to `+1000` hPa; `-500` hPa = `-50` kPa |
 | `DefaultOn` | `DefaultOn:1;` | `DefaultOn:[0\|1];` | `0` or `1` |
 | `CalibrationActive` | `CalibrationActive:1;` | `CalibrationActive:[0\|1];` | `0` or `1` |
+| `RfDebounce` | `RfDebounce:250;` | `RfDebounce:[ms];` | Integer 50–5000 ms, default 250 ms. Saved in NVS. |
 | `PressureDeadzone` | `PressureDeadzone:50;` | `PressureDeadzone:[hPa];` | Integer `0` to `1000` hPa |
 | `SessionTime` | — | `SessionTime:[seconds];` | Read only |
 | `PumpTime` | — | `PumpTime:[seconds];` | Read only |
@@ -171,7 +172,7 @@ BLECommand accepts packets up to 256 bytes, including the terminating semicolon,
 
 RX and NX notifications are ASCII streams split into chunks of at most 20 bytes, including at the default ATT MTU. Reassemble each stream through `;`; a notification can contain part of a reply. RX Read exposes the latest contiguous transmitted batch. Callbacks copy input to a fixed buffer; the control loop processes at most 128 input bytes per iteration. An overflow discards queued input and resynchronizes at the next semicolon. Reconnect clears incomplete commands and restarts advertising.
 
-`OK;` for `DefaultOn`, `PressureDeadzone`, and `CalibrationActive` acknowledges acceptance; persistence/calibration runs in the control loop. Failures are logged and disable operation. Only default-on, deadzone, and calibration are persisted. This transport does not provide authenticated pairing; nearby BLE clients and matching fixed-code RF transmitters remain trusted controllers.
+`OK;` for `DefaultOn`, `PressureDeadzone`, and `CalibrationActive` acknowledges acceptance; persistence/calibration runs in the control loop. Failures are logged and disable operation. The RF debounce interval also persists. For `RfDebounce`, a changed value is saved before `OK;` is sent. A failed write returns `ERR:operation_failed;` and leaves the active interval unchanged. This transport does not provide authenticated pairing; nearby BLE clients and matching fixed-code RF transmitters remain trusted controllers.
 
 ## Pinout
 
@@ -199,6 +200,14 @@ The analog path is filtered with a `750R/330nF` low-pass filter and divided for 
 
 RF button codes are hardcoded in `include/operation/fw_config.h`.
 
+The receiver accepts the same code again after a gap of at least `RfDebounce` milliseconds since the last matching frame. Each repeat during a hold restarts the timer. A different recognized code is accepted immediately. The interval applies to both RF buttons in every mode.
+
+- Send `RfDebounce;` to read the current value. The default reply is `RfDebounce:250;`.
+- Send `RfDebounce:200;` to try 200 ms. The next RF poll uses the new value without a reboot. Send `RfDebounce:250;` to restore the default.
+- Shorten the interval if separate presses are missed. Increase it if holding a button triggers more than one action. The main loop includes a 50 ms delay, so test the setting with the actual remote.
+
+The valid range is 50–5000 ms inclusive. Out-of-range values return `ERR:out_of_range;` and leave the current value unchanged. A missing or invalid NVS entry defaults to 250 ms.
+
 Open the serial monitor, press remote buttons, and copy logged unknown codes into the button A/B arrays.
 
 ## Build
@@ -219,11 +228,23 @@ These tests compile the production sources against deterministic peripheral subs
 
 ## Versioning
 
-This project uses semantic versioning. The current released version is `4.0.2`.
+This project uses semantic versioning. The current released version is `4.1.0`.
 
 When firmware behavior, BLE values, or user-facing documentation changes, update both the current version above and the newest changelog entry in this file. Keep changelog entries newest first.
 
 ## Changelog
+
+### 4.1.0 - 2026-12-18
+
+- Added `RfDebounce` to adjust the RF repeat interval over BLE in all modes. Changes take effect immediately and persist in NVS.
+
+### 4.0.4 - 2026-12-18
+
+- Reduced the RF repeat interval from 1000 ms to 250 ms so consecutive presses register sooner.
+
+### 4.0.3 - 2026-12-18
+
+- Translated the operating mode guide and all five state diagrams into English. The guide is now at [docs/modes.md](docs/modes.md). Firmware remains at `4.0.2`.
 
 ### 4.0.2 - 2026-12-18
 

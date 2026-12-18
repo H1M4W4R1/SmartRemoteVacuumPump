@@ -568,6 +568,32 @@ static void bleCalibrationActive(const char *const *data)
     bleSendOk();
 }
 
+static void bleRfDebounce(const char *const *data)
+{
+    int32_t value = 0;
+    assert(data != nullptr);
+    assert(g_config != nullptr);
+    if (bleHasNoData(data)) {
+        if (!bleReplyUint("RfDebounce", g_config->rfDebounceMs)) {
+            Serial.println("BLE: reply queue full");
+        }
+        return;
+    }
+    if (!bleHasOneData(data) || !bleParseInt32(data[0], &value)) {
+        bleSendError("invalid_value");
+        return;
+    }
+    if ((value < (int32_t)FW_MIN_RF_DEBOUNCE_MS) || (value > (int32_t)FW_MAX_RF_DEBOUNCE_MS)) {
+        bleSendError("out_of_range");
+        return;
+    }
+    if (!fwConfigSetRfDebounce(g_config, (uint32_t)value)) {
+        bleSendError("operation_failed");
+        return;
+    }
+    bleSendOk();
+}
+
 static void blePressureDeadzone(const char *const *data)
 {
     int32_t value = 0L;
@@ -628,6 +654,7 @@ static bool bleRegisterCommands(void)
     ok = bleRegister("DefaultOn", bleDefaultOn) && ok;
     ok = bleRegister("CalibrationActive", bleCalibrationActive) && ok;
     ok = bleRegister("PressureDeadzone", blePressureDeadzone) && ok;
+    ok = bleRegister("RfDebounce", bleRfDebounce) && ok;
     return ok;
 }
 

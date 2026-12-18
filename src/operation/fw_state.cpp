@@ -20,6 +20,7 @@ static bool fwConfigApplyDefaults(FwConfig *config)
     config->mode = FW_MODE_MANUAL;
     config->pumpRemoteDisabled = false;
     config->valveRemoteDisabled = false;
+    config->rfDebounceMs = FW_DEFAULT_RF_DEBOUNCE_MS;
     config->targetPressureHpa = -500L;
     config->defaultOn = false;
     config->calibrationActive = false;
@@ -76,6 +77,10 @@ bool fwConfigLoad(FwConfig *config)
         return true;
     }
     config->defaultOn = g_prefs.getBool("default_on", config->defaultOn);
+    const uint32_t debounceMs = g_prefs.getUInt("rf_debounce_ms", config->rfDebounceMs);
+    if ((debounceMs >= FW_MIN_RF_DEBOUNCE_MS) && (debounceMs <= FW_MAX_RF_DEBOUNCE_MS)) {
+        config->rfDebounceMs = debounceMs;
+    }
     config->pressureDeadzoneHpa = g_prefs.getInt("deadzone", config->pressureDeadzoneHpa);
     config->dividerMultiplierX1000 = g_prefs.getInt("div_x1000", config->dividerMultiplierX1000);
     config->calibrated = g_prefs.getBool("cal_ok", false)
@@ -90,6 +95,28 @@ bool fwConfigLoad(FwConfig *config)
         return false;
     }
     return true;
+}
+
+bool fwConfigSetRfDebounce(FwConfig *config, uint32_t debounceMs)
+{
+    assert(config != nullptr);
+    assert(FW_MIN_RF_DEBOUNCE_MS <= FW_MAX_RF_DEBOUNCE_MS);
+    if ((config == nullptr) || (debounceMs < FW_MIN_RF_DEBOUNCE_MS)
+        || (debounceMs > FW_MAX_RF_DEBOUNCE_MS)) {
+        return false;
+    }
+    if (config->rfDebounceMs == debounceMs) {
+        return true;
+    }
+    if (!g_prefs.begin("ost-rsp", false)) {
+        return false;
+    }
+    const bool saved = g_prefs.putUInt("rf_debounce_ms", debounceMs) == sizeof(debounceMs);
+    g_prefs.end();
+    if (saved) {
+        config->rfDebounceMs = debounceMs;
+    }
+    return saved;
 }
 
 bool fwConfigSave(const FwConfig *config)

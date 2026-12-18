@@ -44,20 +44,21 @@ static SysRfButton sysRfClassify(unsigned long code)
 bool sysRfInit(void)
 {
     assert(FW_PIN_RF_DATA >= 0);
-    assert(FW_RF_DEBOUNCE_MS > 0UL);
+    assert(FW_MIN_RF_DEBOUNCE_MS > 0UL);
     g_rf.enableReceive(digitalPinToInterrupt(FW_PIN_RF_DATA));
     Serial.printf("RF: receiver enabled on GPIO %d\n", FW_PIN_RF_DATA);
     return true;
 }
 
-bool sysRfPoll(SysRfButton *button)
+bool sysRfPoll(SysRfButton *button, uint32_t debounceMs)
 {
     unsigned long code = 0UL;
     uint32_t nowMs = 0UL;
     SysRfButton detected = SYS_RF_BUTTON_NONE;
     assert(button != nullptr);
     assert(FW_RF_BUTTON_A_CODES_COUNT > 0);
-    if (button == nullptr) {
+    if ((button == nullptr) || (debounceMs < FW_MIN_RF_DEBOUNCE_MS)
+        || (debounceMs > FW_MAX_RF_DEBOUNCE_MS)) {
         return false;
     }
     *button = SYS_RF_BUTTON_NONE;
@@ -74,7 +75,7 @@ bool sysRfPoll(SysRfButton *button)
         Serial.printf("RF: unknown code %lu, add it to fw_config.h if needed\n", code);
         return true;
     }
-    if ((code == g_lastCode) && ((nowMs - g_lastCodeMs) < FW_RF_DEBOUNCE_MS)) {
+    if ((code == g_lastCode) && ((nowMs - g_lastCodeMs) < debounceMs)) {
         g_lastCodeMs = nowMs;
         return true;
     }

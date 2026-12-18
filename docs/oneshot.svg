@@ -4,17 +4,17 @@
 <rect width="100%" height="100%" rx="16" fill="#f7fafc"/>
 <g font-family="Arial, sans-serif" text-anchor="middle" fill="#182c46">
 <text x="450" y="37" font-size="21" font-weight="bold">02   /   target_oneshot</text>
-<rect x="325" y="70" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="450" y="100" font-size="18" font-weight="bold">Pompa wyłączona</text><text x="450" y="124" font-size="16">Zawór otwarty</text>
-<rect x="55" y="305" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="335" font-size="18" font-weight="bold">Pompa wyłączona</text><text x="180" y="359" font-size="16">Zawór zamknięty</text>
-<rect x="595" y="305" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="335" font-size="18" font-weight="bold">Pompa pracuje</text><text x="720" y="359" font-size="16">Zawór zamknięty</text>
-<path d="M360 140L180 305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="233" y="205" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:1;</text>
-<text x="170" y="175" font-size="15">lub A / Pump:1; przy E ≤ 0</text>
-<path d="M270 305L415 140" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="366" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text>
-<path d="M575 105H805V305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="690" y="91" font-size="16">A lub Pump:1; przy E > 0</text>
-<text x="690" y="128" font-size="15" fill="#334862">Zamknięcie zaworu</text>
-<path d="M720 305L540 140" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="666" y="210" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text>
-<path d="M305 323H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="310" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:1; przy E > 0</text>
-<path d="M595 357H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="383" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:0;</text>
+<rect x="325" y="70" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="450" y="100" font-size="18" font-weight="bold">Pump off</text><text x="450" y="124" font-size="16">Valve open</text>
+<rect x="55" y="305" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="335" font-size="18" font-weight="bold">Pump off</text><text x="180" y="359" font-size="16">Valve closed</text>
+<rect x="595" y="305" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="335" font-size="18" font-weight="bold">Pump running</text><text x="720" y="359" font-size="16">Valve closed</text>
+<path d="M360 140L180 305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="233" y="205" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B or Valve:1;</text>
+<text x="170" y="175" font-size="15">or A / Pump:1; when E ≤ 0</text>
+<path d="M270 305L415 140" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="366" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B or Valve:0;</text>
+<path d="M575 105H805V305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="690" y="91" font-size="16">A or Pump:1; when E > 0</text>
+<text x="690" y="128" font-size="15" fill="#334862">Valve closes</text>
+<path d="M720 305L540 140" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="666" y="210" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B or Valve:0;</text>
+<path d="M305 323H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="310" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A or Pump:1; when E > 0</text>
+<path d="M595 357H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="383" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A or Pump:0;</text>
 <path d="M720 375V446H180V375" fill="none" stroke="#087960" stroke-width="2" marker-end="url(#a)"/>
-<text x="450" y="430" font-size="17" font-weight="bold" fill="#087960">Automatyczny stop po osiągnięciu celu</text>
+<text x="450" y="430" font-size="17" font-weight="bold" fill="#087960">Automatic stop at target</text>
 </g></svg>

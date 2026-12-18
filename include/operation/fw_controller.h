@@ -7,6 +7,7 @@
 
 bool fwControllerInit(FwConfig *config, FwSession *session);
 bool fwControllerPoll(FwConfig *config, FwSession *session);
+bool fwControllerCheckLimits(const FwConfig *config, FwSession *session);
 bool fwControllerHandleRf(FwConfig *config, FwSession *session, SysRfButton button);
 bool fwControllerSetPump(FwSession *session, bool active, bool manual);
 bool fwControllerSetPumpCommand(const FwConfig *config, FwSession *session, bool active);

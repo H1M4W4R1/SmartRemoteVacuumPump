@@ -39,7 +39,7 @@ Przy celu **0 hPa** pompa może obniżyć dodatnie ciśnienie do zera. Przy ujem
 
 ![Pompowanie do osiągnięcia zadanego ciśnienia](oneshot.svg)
 
-**A** lub `Pump:1;` przy wyłączonej pompie najpierw zamyka otwarty zawór, a następnie uruchamia silnik. Otwarcie zaworu podczas pracy zatrzymuje pompę.
+**A** lub `Pump:1;` przy wyłączonej pompie zamyka otwarty zawór. Jeśli ostatni prawidłowy pomiar wskazuje, że cel został osiągnięty lub przekroczony, cykl kończy się bez uruchomienia silnika. W przeciwnym razie pompa rusza. Otwarcie zaworu podczas pracy zatrzymuje pompę.
 
 Pompa zatrzymuje się, gdy pomiar osiągnie lub przekroczy cel `TargetPressure` w wybranym kierunku. Późniejsze oddalenie się od celu ani ponowne zamknięcie zaworu nie uruchamiają pompy. Potrzebne jest A lub `Pump:1;`.
 
@@ -65,9 +65,9 @@ Przy celu −500 hPa i histerezie 50 hPa silnik zatrzymuje się przy −500 hPa.
 
 Górna część diagramu dotyczy także `target_adaptive`. W tym trybie o pracy silnika decyduje [regulator PID](#5-praca-silnika).
 
-- Po wyborze trybu regulacja jest wstrzymana. A lub `Pump:1;` zamyka otwarty zawór i uruchamia pompę. Od następnego cyklu steruje nią regulator.
+- Po wyborze trybu regulacja jest wstrzymana. A lub `Pump:1;` zamyka otwarty zawór i włącza regulację. Jeśli ostatni prawidłowy pomiar wskazuje, że cel został osiągnięty lub przekroczony, silnik pozostaje wyłączony. Dotyczy to także ponownego `Pump:1;`.
 - Gdy regulacja jest aktywna, A lub `Pump:0;` wstrzymuje ją również podczas postoju silnika. Samo przekroczenie progu wznowienia już wtedy nie wystarczy do uruchomienia pompy.
-- B lub `Valve:0;` otwiera zawór i wyłącza regulację, nawet jeśli silnik już stoi. Samo zamknięcie zaworu nie wznawia pracy. Jedno naciśnięcie A lub `Pump:1;` zamyka zawór i ponownie uruchamia pompę.
+- B lub `Valve:0;` otwiera zawór i wyłącza regulację, nawet jeśli silnik już stoi. Samo zamknięcie zaworu nie wznawia pracy. Jedno naciśnięcie A lub `Pump:1;` zamyka zawór i ponownie włącza regulację.
 
 ## 4. Utrzymywanie zapamiętanego ciśnienia
 
@@ -75,7 +75,7 @@ Górna część diagramu dotyczy także `target_adaptive`. W tym trybie o pracy 
 
 **Pompowanie wstępne odbywa się bez celu, z pełną mocą.** A lub `Pump:0;` zapisuje ostatni pomiar i włącza utrzymywanie ciśnienia. Zamiast pomiaru można wybrać konkretną wartość przez BLE, np. `TargetPressure:-350;`.
 
-`TargetPressure;` odczytuje zapisany cel także na postoju. Otwarcie zaworu usuwa cel, więc odczyt zwraca `ERR:no_target;`. Wartość `TargetPressure:0;` oznacza prawidłowy cel 0 hPa. Zmiana celu na postoju nie uruchamia silnika.
+`TargetPressure;` odczytuje zapisany cel także na postoju. Otwarcie zaworu kasuje cel i pauzę. Odczyt zwraca wtedy `ERR:no_target;`. Wartość `TargetPressure:0;` oznacza prawidłowy cel 0 hPa. Zmiana celu na postoju nie uruchamia silnika. Po otwarciu zaworu i wpisaniu nowego celu zamknięcie zaworu pozwala regulatorowi wznowić pracę według nowego celu.
 
 Wybór trybu od razu zapisuje bieżący pomiar jako cel **T**, również przy otwartym zaworze. O kierunku decyduje znak zapisanego celu. Przy ponownym zapisie blisko zera nawet niewielka zmiana pomiaru może zmienić kierunek. Wejście do diagramu następuje po prawej stronie, zależnie od położenia zaworu. Polecenie otwarcia zaworu kasuje cel.
 
@@ -104,6 +104,7 @@ Przykład dla histerezy przy **T = −500 hPa** i **D = 50 hPa**. Pompa zatrzyma
 
 Diagramy zakładają sprawny czujnik, odblokowane przyciski i dostępny czas pracy. Pomijają powtórzenia poleceń bez zmiany stanu.
 
+- Limity działają już w chwili zapisu przez BLE. `MaxPumping:0;` zatrzymuje pompę bez zmiany położenia zaworu. `MaxSession:0;` dodatkowo otwiera zawór. Zero blokuje daną operację do przywrócenia dodatniego limitu.
 - `MaxPumping` zatrzymuje silnik i pozostawia zawór w dotychczasowym położeniu. Przy domyślnej blokadzie ponowny start wymaga zakończenia sesji, czyli zatrzymanej pompy i otwartego zaworu. Przy `PumpTimeoutLatch:0;` zatrzymanie zeruje licznik pompowania.
 - `MaxSession`, kalibracja i awaria czujnika zatrzymują silnik i otwierają zawór. Po zatrzaśnięciu błędu sterownik blokuje uruchomienie.
 

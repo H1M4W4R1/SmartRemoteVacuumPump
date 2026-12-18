@@ -11,9 +11,9 @@
 <path d="M595 177H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="205" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">H: E ≤ 0   ·   PID: PWM = 0</text>
 <text x="450" y="256" font-size="16" fill="#334862">T ≤ 0: E = p − T     ·     T > 0: E = T − p     ·     D = szerokość histerezy</text>
 <rect x="24" y="282" width="852" height="151" rx="14" fill="#eaf1f7"/>
-<text x="450" y="311" font-size="18" font-weight="bold">Regulator pozostaje aktywny podczas postoju</text>
+<text x="450" y="311" font-size="18" font-weight="bold">Po automatycznym zatrzymaniu silnika regulator pozostaje aktywny</text>
 <text x="450" y="339" font-size="16">Histereza (H): w zakresie 0 &lt; E ≤ D silnik zachowuje poprzedni stan.</text>
 <text x="450" y="364" font-size="16">Regulator adaptacyjny (PID): przy E ≤ 0 wypełnienie PWM zawsze wynosi zero.</text>
 <text x="450" y="389" font-size="16">W obu przypadkach silnik może ruszyć ponownie bez polecenia użytkownika.</text>
-<text x="450" y="414" font-size="16">MaxPumping zatrzymuje silnik. MaxSession dodatkowo otwiera zawór.</text>
+<text x="450" y="414" font-size="16">MaxPumping zatrzymuje silnik, MaxSession też otwiera zawór. Zero działa od razu.</text>
 </g></svg>

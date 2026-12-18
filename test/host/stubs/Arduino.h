@@ -14,6 +14,7 @@ inline uint32_t now = 0;
 inline int raw = 2048;
 inline uint32_t mv = 1650;
 inline uint32_t duty = 0;
+inline unsigned motorWrites = 0;
 inline bool valve = false;
 inline bool attachOk = true;
 inline bool writeOk = true;
@@ -39,6 +40,7 @@ inline void digitalWrite(int pin, int level) {
 inline bool ledcAttach(int, unsigned long, int) { return mock::attachOk; }
 inline bool ledcDetach(int) { return true; }
 inline bool ledcWrite(int, uint32_t duty) {
+ if (duty > 0U) { ++mock::motorWrites; }
  assert((duty == 0U) || mock::valve);
  if (mock::writeOk) { mock::duty = duty; }
  return mock::writeOk;

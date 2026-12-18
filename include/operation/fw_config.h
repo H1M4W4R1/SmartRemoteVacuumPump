@@ -3,7 +3,7 @@
 #include <Arduino.h>
 
 #define FW_DEVICE_NAME "OST-RSP"
-#define FW_VERSION "3.0.0"
+#define FW_VERSION "4.0.1"
 
 #define FW_PIN_RF_DATA 26
 #define FW_PIN_PUMP_OUT 25

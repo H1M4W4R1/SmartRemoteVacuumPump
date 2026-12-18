@@ -31,14 +31,14 @@
 <text x="450" y="624" font-size="18" font-weight="bold">Pompowanie wstępne • pełna moc do zatrzymania przez użytkownika</text>
 <text x="450" y="652" font-size="16">Przy otwartym zaworze start jest możliwy tylko bez zapisanego celu.</text>
 <text x="450" y="677" font-size="16">A lub Pump:0; zapisuje cel tylko przy zatrzymaniu pompowania wstępnego.</text>
-<text x="450" y="702" font-size="16">Otwarcie zaworu zatrzymuje silnik i kasuje cel. Samo zamknięcie go nie przywraca.</text>
+<text x="450" y="702" font-size="16">Otwarcie zaworu zatrzymuje silnik i kasuje cel oraz pauzę.</text>
 <rect x="24" y="737" width="852" height="176" rx="14" fill="#eaf1f7"/>
 <text x="450" y="766" font-size="18" font-weight="bold">Utrzymywanie celu • automatyczny stop i ponowny start</text>
 <text x="450" y="794" font-size="16">Warunki: zapisany cel, zamknięty zawór i dostępny czas pracy. Samoczynny stop nie zmienia celu.</text>
 <text x="450" y="819" font-size="16">current_hysteresis: stop przy E ≤ 0, ponowny start przy E > D. D to szerokość histerezy.</text>
 <text x="450" y="844" font-size="16">current_adaptive: stop przy PWM = 0, ponowny start przy PWM > 0.</text>
 <text x="450" y="869" font-size="16">T ≤ 0: E = p − T (ssanie).     T > 0: E = T − p (tłoczenie).     p to bieżący pomiar.</text>
-<text x="450" y="894" font-size="16">MaxPumping zatrzymuje silnik. MaxSession dodatkowo otwiera zawór.</text>
+<text x="450" y="894" font-size="16">MaxPumping zatrzymuje silnik, MaxSession też otwiera zawór. Zero działa od razu.</text>
 <rect x="24" y="929" width="852" height="191" rx="14" fill="#eaf1f7"/>
 <text x="450" y="958" font-size="18" font-weight="bold">Postój przy zapisanym celu i zamkniętym zaworze</text>
 <rect x="45" y="991" width="210" height="60" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/>
@@ -49,7 +49,7 @@
 <text x="450" y="994" font-size="16">A lub Pump:0; także gdy silnik stoi</text>
 <path d="M645 1037H255" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/>
 <text x="450" y="1062" font-size="16">A lub Pump:1;</text>
-<text x="450" y="1098" font-size="16">Po wznowieniu regulator ocenia pomiar. Pompowanie wstępne się nie uruchamia.</text>
+<text x="450" y="1098" font-size="16">B lub Valve:0; kończy postój, otwiera zawór i kasuje cel. Silnik pozostaje wyłączony.</text>
 <rect x="24" y="1132" width="852" height="115" rx="14" fill="#eaf1f7"/>
 <text x="450" y="1161" font-size="18" font-weight="bold">Cel przez BLE</text>
 <text x="450" y="1186" font-size="16">TargetPressure; odczytuje cel także na postoju. Po otwarciu zaworu zwraca ERR:no_target;.</text>

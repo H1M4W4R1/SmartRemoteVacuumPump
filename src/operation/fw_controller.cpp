@@ -121,6 +121,12 @@ bool fwControllerSetPumpCommand(const FwConfig *config, FwSession *session, bool
     if (currentMode) {
         session->currentPreloadActive = active;
     }
+    if (active && !currentMode && (config->mode != FW_MODE_MANUAL)
+        && fwControllerCommonPressureReached(config, session->currentPressureHpa)) {
+        // Arm maintenance without pulsing the motor. One-shot is already complete.
+        session->temporaryPumpDisabled = false;
+        return fwControllerSetPump(session, false, false);
+    }
     return fwControllerSetPump(session, active, true);
 }
 
@@ -140,9 +146,7 @@ bool fwControllerSetValve(const FwConfig *config, FwSession *session, bool activ
     }
     session->valveActive = active;
     if (!active) {
-        if (fwControllerModeIsVirtualActive(config->mode)) {
-            session->temporaryPumpDisabled = true;
-        }
+        session->temporaryPumpDisabled = fwControllerModeIsVirtualActive(config->mode);
         session->currentPreloadActive = false;
         session->currentHoldPressureValid = false;
     }
@@ -207,7 +211,7 @@ static bool fwControllerAutomatic(FwConfig *config, FwSession *session, int32_t 
     return true;
 }
 
-static bool fwControllerCheckLimits(const FwConfig *config, FwSession *session)
+bool fwControllerCheckLimits(const FwConfig *config, FwSession *session)
 {
     assert(config != nullptr);
     assert(session != nullptr);
@@ -215,10 +219,14 @@ static bool fwControllerCheckLimits(const FwConfig *config, FwSession *session)
         return false;
     }
     fwControllerTimeAccount(session);
-    if (session->currentSessionSeconds >= config->maxSessionSeconds && config->maxSessionSeconds > 0) {
-        return fwControllerCommonShutdown(session, "max session time");
+    if ((session->valveActive || session->pumpActive)
+        && (session->currentSessionSeconds >= config->maxSessionSeconds)) {
+        const bool ok = fwControllerCommonShutdown(session, "max session time");
+        session->temporaryPumpDisabled = fwControllerModeIsVirtualActive(config->mode);
+        return ok;
     }
-    if (session->currentPumpingSeconds >= config->maxPumpingSeconds && config->maxPumpingSeconds > 0) {
+    if ((session->pumpActive || (session->currentPumpingSeconds > 0U))
+        && !session->pumpLimitReached && (session->currentPumpingSeconds >= config->maxPumpingSeconds)) {
         session->pumpLimitReached = config->pumpTimeoutLatch;
         session->currentPreloadActive = false;
         return fwControllerSetPump(session, false, config->pumpTimeoutLatch);
@@ -282,6 +290,7 @@ bool fwControllerRunCalibration(FwConfig *config, FwSession *session)
         return false;
     }
     ok = fwControllerCommonShutdown(session, "calibration");
+    session->temporaryPumpDisabled = fwControllerModeIsVirtualActive(config->mode);
     if (!ok) {
         return false;
     }

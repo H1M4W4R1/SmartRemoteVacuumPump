@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 930" width="900" height="930" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 978" width="900" height="978" role="img">
 <title>03   /   target_hysteresis · automatic · target_adaptive</title>
 <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435874"/></marker></defs>
 <rect width="100%" height="100%" rx="16" fill="#f7fafc"/>
@@ -40,5 +40,7 @@
 <text x="450" y="814" font-size="18" font-weight="bold">target_adaptive • regulator aktywny i zawór zamknięty</text>
 <text x="450" y="841" font-size="16">PWM = 0 zatrzymuje silnik. Dodatnie PWM uruchamia go ponownie bez polecenia.</text>
 <text x="450" y="866" font-size="16">W obu trybach A lub Pump:0; podczas aktywnej regulacji wstrzymuje automatyczne wznowienie.</text>
-<text x="450" y="891" font-size="16">MaxPumping zatrzymuje silnik. MaxSession dodatkowo otwiera zawór.</text>
+<text x="450" y="891" font-size="16">MaxPumping zatrzymuje silnik, MaxSession też otwiera zawór. Zero działa od razu.</text>
+<text x="450" y="937" font-size="16">Start przy osiągniętym lub przekroczonym celu zamyka zawór i włącza regulację.</text>
+<text x="450" y="961" font-size="16">Silnik pozostaje wyłączony do spełnienia warunku wznowienia.</text>
 </g></svg>

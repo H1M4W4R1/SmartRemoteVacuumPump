@@ -7,13 +7,13 @@ This project is a direct upgrade of previous one available <a href="https://gith
 Firmware controls a normally-open valve and three parallel 555-type pumps using cheap -100 to 100kPa pressure sensor as feedback.
 Pumps can be controlled using 433MHz ASK remote or using BLE.
 
-Current version: `4.0.0`
+Current version: `4.0.1`
 
 ## Controls
 
 Button A controls the pump:
 
-- If the pump is off, button A starts the pump.
+- Button A follows the selected mode and controller state.
 - In `manual` and all `target_*` modes, a start command from button A or BLE `Pump:1;` closes the valve before starting the pump.
 - In `target_hysteresis` and `target_adaptive`, button A follows the virtual controller state, so it suspends the controller even when the physical pump is currently idle at target pressure.
 - In `current_hysteresis` and `current_adaptive`, with no saved target, A or BLE `Pump:1;` starts preload. With the valve open, this command closes it automatically only if no target is stored. A stored target (including 0 hPa) blocks an open-valve start. A or `Pump:0;` ends preload, captures the latest measurement and immediately enables pressure maintenance.
@@ -50,6 +50,8 @@ The `target_*` modes use `TargetPressure`. The `current_*` modes use the saved m
 
 ### Automatic modes
 
+In all `target_*` modes, a start closes the valve and checks the latest valid pressure reading before applying PWM. If the target is already reached or exceeded, the motor stays off. A one-shot cycle is then complete. Hysteresis and adaptive control remain armed and can restart automatically. This check also applies to repeated `Pump:1;` commands.
+
 `target_oneshot` stops pumping when target pressure is reached. If the user manually disables the pump, the firmware waits for manual reactivation before continuing in `target_oneshot`.
 
 `target_hysteresis` keeps the controller active when the motor stops at the target. With the valve closed, the motor restarts automatically only beyond the restart threshold in the table above. At the threshold itself the motor retains its previous state. Pressing A while the controller is active or sending `Pump:0;` suspends automatic restart until reactivation.
@@ -60,7 +62,7 @@ The `target_*` modes use `TargetPressure`. The `current_*` modes use the saved m
 
 `current_adaptive` works like `target_adaptive`, but it uses the target captured at mode selection, measured at the end of preload or set via BLE.
 
-Changing mode first stops the motor. Target modes require an explicit pump start after a mode change. Selecting a current mode captures the measured pressure and arms maintenance of that pressure. Opening the valve clears the captured pressure.
+Changing mode first stops the motor. Target modes require an explicit pump start after a mode change. Selecting a current mode captures the measured pressure and arms maintenance of that pressure. Opening the valve clears both the captured pressure and the current-mode pause. Setting a new target while the valve is open does not start the motor. Closing the valve then lets the regulator evaluate the new target.
 
 Current modes let the user preload the chamber to the desired pressure, stop the pump, and let firmware maintain that captured pressure while the valve remains locked. If the mode is selected while the pump is already stopped, the firmware captures the current pressure once.
 
@@ -78,7 +80,7 @@ Version 3.0.0 uses calibrated ADC millivolts instead of scaling raw counts again
 
 For the requested exceptional behavior, send `PumpTimeoutLatch:0;`. Pumping time then resets whenever the motor stops, including a timeout. BLE/RF may explicitly restart it, and automatic maintenance may restart on a later control iteration. Disabling the latch also clears an existing pumping-timeout latch. This setting is not saved in NVS; query it with `PumpTimeoutLatch;`.
 
-`MaxSession` always ends the session by stopping the motor and opening the valve. A time limit of zero blocks the corresponding operation; it does not disable the limit. Elapsed time includes delayed iterations, preserves partial seconds, and handles `millis()` rollover.
+`MaxSession` always ends the session by stopping the motor and opening the valve. BLE applies both limits before returning `OK;`. Writing `MaxPumping:0;` stops a running motor without moving the valve. Writing `MaxSession:0;` also opens the valve. Zero blocks the corresponding operation until a positive limit is restored. The normal pumping timeout latch still applies. Elapsed time includes delayed iterations, preserves partial seconds, and handles `millis()` rollover.
 
 Invalid sensor feedback, initialization failures, output failures, or configuration-save failures stop the motor and open the normally-open valve. Commands are blocked after a latched subsystem fault; the watchdog may reset the board. `DefaultOn` is honored only on a power-on reset, after successful initialization and a valid pressure reading; watchdog, software, and brownout resets leave the outputs off.
 
@@ -215,11 +217,17 @@ These tests compile the production sources against deterministic peripheral subs
 
 ## Versioning
 
-This project uses semantic versioning. The current released version is `4.0.0`.
+This project uses semantic versioning. The current released version is `4.0.1`.
 
 When firmware behavior, BLE values, or user-facing documentation changes, update both the current version above and the newest changelog entry in this file. Keep changelog entries newest first.
 
 ## Changelog
+
+### 4.0.1 - 2026-12-18
+
+- Apply time limits during BLE writes, including zero. A zero pumping limit stops the motor. A zero session limit also opens the valve.
+- Check the latest valid pressure before driving the motor on every target-mode start, including repeated BLE commands.
+- Clear both the saved target and the pause when opening the valve in current modes. Updated diagrams and synchronized the firmware boot version.
 
 ### 4.0.0 - 2026-12-18
 

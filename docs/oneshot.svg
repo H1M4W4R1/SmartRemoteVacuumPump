@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 617" width="900" height="617" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 670" width="900" height="670" role="img">
 <title>02   /   target_oneshot</title>
 <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435874"/></marker></defs>
 <rect width="100%" height="100%" rx="16" fill="#f7fafc"/>
@@ -8,11 +8,12 @@
 <rect x="55" y="305" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="335" font-size="18" font-weight="bold">Pompa wyłączona</text><text x="180" y="359" font-size="16">Zawór zamknięty</text>
 <rect x="595" y="305" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="335" font-size="18" font-weight="bold">Pompa pracuje</text><text x="720" y="359" font-size="16">Zawór zamknięty</text>
 <path d="M360 140L180 305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="233" y="205" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:1;</text>
+<text x="185" y="175" font-size="15">lub start przy E ≤ 0</text>
 <path d="M270 305L415 140" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="366" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text>
-<path d="M575 105H805V305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="690" y="91" font-size="16">A lub Pump:1;</text>
+<path d="M575 105H805V305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="690" y="91" font-size="16">A lub Pump:1; przy E > 0</text>
 <text x="690" y="128" font-size="15" fill="#334862">Zawór zamknie się sam</text>
 <path d="M720 305L540 140" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="666" y="210" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">B lub Valve:0;</text>
-<path d="M305 323H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="310" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:1;</text>
+<path d="M305 323H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="310" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:1; przy E > 0</text>
 <path d="M595 357H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="383" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">A lub Pump:0;</text>
 <path d="M720 375V446H180V375" fill="none" stroke="#087960" stroke-width="2" marker-end="url(#a)"/>
 <text x="450" y="430" font-size="17" font-weight="bold" fill="#087960">Automatyczny stop po osiągnięciu celu</text>
@@ -20,5 +21,7 @@
 <text x="450" y="500" font-size="18" font-weight="bold">Jednorazowy cykl • kolejny start wymaga A lub Pump:1;</text>
 <text x="450" y="528" font-size="16">Cel T ≤ 0: pompa staje przy p ≤ T.     Cel T > 0: pompa staje przy p ≥ T.</text>
 <text x="450" y="553" font-size="16">Otwarcie zaworu zatrzymuje pompę. Zamknięcie zaworu ani zmiana ciśnienia jej nie uruchamia.</text>
-<text x="450" y="578" font-size="16">MaxPumping zatrzymuje silnik. MaxSession dodatkowo otwiera zawór.</text>
+<text x="450" y="578" font-size="16">MaxPumping zatrzymuje silnik, MaxSession też otwiera zawór. Zero działa od razu.</text>
+<text x="450" y="623" font-size="16">E = p − T dla T ≤ 0. Dla T > 0 przyjmij E = T − p.</text>
+<text x="450" y="649" font-size="16">Przy E ≤ 0 start zamyka zawór i kończy cykl bez uruchomienia silnika.</text>
 </g></svg>

@@ -393,6 +393,10 @@ static void bleMaxSession(const char *const *data)
         return;
     }
     g_config->maxSessionSeconds = (uint32_t)value;
+    if (!fwControllerCheckLimits(g_config, g_session)) {
+        bleSendError("operation_failed");
+        return;
+    }
     bleSendOk();
 }
 
@@ -410,6 +414,10 @@ static void bleMaxPumping(const char *const *data)
         return;
     }
     g_config->maxPumpingSeconds = (uint32_t)value;
+    if (!fwControllerCheckLimits(g_config, g_session)) {
+        bleSendError("operation_failed");
+        return;
+    }
     bleSendOk();
 }
 

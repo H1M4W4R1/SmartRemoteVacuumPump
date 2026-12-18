@@ -18,5 +18,5 @@
 <text x="450" y="449" font-size="18" font-weight="bold">Sterowanie ręczne • ciśnienie nie zatrzymuje pompy</text>
 <text x="450" y="477" font-size="16">B lub Valve:0; zatrzymuje silnik przed otwarciem zaworu. Samo zamknięcie zaworu nie włącza pompy.</text>
 <text x="450" y="502" font-size="16">Ponowny start wymaga A lub Pump:1;. Zawór zamyka się przy starcie.</text>
-<text x="450" y="527" font-size="16">MaxPumping zatrzymuje silnik. MaxSession dodatkowo otwiera zawór.</text>
+<text x="450" y="527" font-size="16">MaxPumping zatrzymuje silnik, MaxSession też otwiera zawór. Zero działa od razu.</text>
 </g></svg>

@@ -49,6 +49,22 @@ static void pressure(int32_t hpa)
     mock::mv = (uint32_t)((hpa * 2 + 2500) * 1000 / 1515);
 }
 
+static void testOpenValveTimeout()
+{
+    fixture();
+    config.maxPumpingSeconds = 2U;
+    assert(fwControllerSetPumpCommand(&config, &session, true));
+    tick(1100U);
+    mock::expectOpenValvePumping = true;
+    assert(fwControllerSetValve(&config, &session, false));
+    assert(session.pumpActive && !mock::valve);
+    tick(1000U);
+    mock::expectOpenValvePumping = false;
+    assert(!session.pumpActive && mock::duty == 0U && !mock::valve);
+    assert(session.lastSessionSeconds == 2U);
+    ++tests;
+}
+
 static void testTimeouts()
 {
     for (int mode = FW_MODE_MANUAL; mode <= FW_MODE_CURRENT_ADAPTIVE; ++mode) {
@@ -237,12 +253,49 @@ static std::string command(const std::string &value)
     return rx.notifications;
 }
 
+static void testManualTransitions(bool ble)
+{
+    struct Step { SysRfButton button; const char *packet; bool pump; bool closed; };
+    const Step steps[] = {
+        {SYS_RF_BUTTON_A, "Pump:1;", true, true},
+        {SYS_RF_BUTTON_B, "Valve:0;", true, false},
+        {SYS_RF_BUTTON_B, "Valve:1;", true, true},
+        {SYS_RF_BUTTON_A, "Pump:0;", false, true},
+        {SYS_RF_BUTTON_B, "Valve:0;", false, false},
+        {SYS_RF_BUTTON_B, "Valve:1;", false, true},
+        {SYS_RF_BUTTON_A, "Pump:1;", true, true},
+        {SYS_RF_BUTTON_B, "Valve:0;", true, false},
+        {SYS_RF_BUTTON_A, "Pump:0;", false, false}
+    };
+    assert(!session.pumpActive && !session.valveActive);
+    for (const Step &step : steps) {
+        mock::expectOpenValvePumping = step.pump && !step.closed;
+        if (ble) {
+            assert(command(step.packet) == "OK;");
+        } else {
+            assert(fwControllerHandleRf(&config, &session, step.button));
+        }
+        tick();
+        assert(session.pumpActive == step.pump && session.valveActive == step.closed);
+        assert(mock::duty == (step.pump ? FW_PUMP_PWM_MAX_DUTY : 0U));
+        assert(mock::valve == step.closed);
+    }
+    ++tests;
+}
+
 static void testBle()
 {
     fixture();
     assert(sysBleInit(&config, &session));
     BLEDevice::server.callbacks->onConnect(&BLEDevice::server);
     BluetoothCommandAPI::loop();
+    testManualTransitions(false);
+    testManualTransitions(true);
+    mock::expectOpenValvePumping = true;
+    assert(command("Pump:1;Valve:0;CalibrationActive:1;") == "OK;OK;OK;");
+    mock::expectOpenValvePumping = false;
+    assert(!session.pumpActive && !mock::valve && mock::duty == 0U);
+    assert(command("CalibrationActive:0;") == "OK;");
     writeBle("Pump:1;");
     assert(!session.pumpActive); // A BLE callback may not execute a controller command.
     mock::now += 50U;
@@ -252,7 +305,9 @@ static void testBle()
     assert(command("CurrentPressure:-50000;") == "ERR:invalid_arguments;");
     assert(command("TargetPressure:2147483648;") == "ERR:invalid_value;");
     assert(command("TargetPressure:-50000;") == "ERR:out_of_range;");
-    assert(command("TargetPressure:1;") == "ERR:out_of_range;");
+    assert(command("TargetPressure:1000;") == "OK;");
+    assert(config.targetPressureHpa == 1000);
+    assert(command("TargetPressure:1001;") == "ERR:out_of_range;");
     assert(command("TargetPressure:-500;") == "OK;");
     assert(command("PumpTimeoutLatch;") == "PumpTimeoutLatch:1;");
     assert(command("PumpTimeoutLatch:0;") == "OK;");
@@ -326,6 +381,7 @@ static void testStartup(const char *scenario)
 int main(int argc, char **argv)
 {
     if (argc == 2) { testStartup(argv[1]); return 0; }
+    testOpenValveTimeout();
     testTimeouts();
     testTimeoutOptOut();
     testSessionTime();

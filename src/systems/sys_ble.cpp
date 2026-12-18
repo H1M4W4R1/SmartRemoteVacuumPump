@@ -529,6 +529,10 @@ static void bleCalibrationActive(const char *const *data)
         bleSendError("invalid_value");
         return;
     }
+    if (value && g_session->pumpActive && !fwControllerSetPump(g_session, false, false)) {
+        bleSendError("operation_failed");
+        return;
+    }
     if (value && !fwControllerSetValve(g_config, g_session, false)) {
         bleSendError("operation_failed");
         return;

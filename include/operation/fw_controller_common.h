@@ -4,7 +4,7 @@
 
 #include <operation/fw_state.h>
 
-bool fwControllerCommonApplyOutputs(FwSession *session);
+bool fwControllerCommonApplyOutputs(FwSession *session, bool allowOpenValve = false);
 bool fwControllerCommonShutdown(FwSession *session, const char *reason);
 bool fwControllerCommonSetPumpDutyX1000(int32_t dutyX1000);
 int32_t fwControllerCommonPumpDutyX1000(void);

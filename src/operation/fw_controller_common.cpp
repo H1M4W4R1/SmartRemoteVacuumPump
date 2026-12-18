@@ -25,7 +25,7 @@ int32_t fwControllerCommonPumpDutyX1000(void)
     return g_pumpDutyX1000;
 }
 
-bool fwControllerCommonApplyOutputs(FwSession *session)
+bool fwControllerCommonApplyOutputs(FwSession *session, bool allowOpenValve)
 {
     bool ok = false;
     assert(session != nullptr);
@@ -38,12 +38,12 @@ bool fwControllerCommonApplyOutputs(FwSession *session)
         session->pumpActive = false;
         session->valveActive = false;
     }
-    if (!session->valveActive || session->pumpLimitReached) {
+    if ((!allowOpenValve && !session->valveActive) || session->pumpLimitReached) {
         session->pumpActive = false;
     }
-    // Close the valve before starting; stop the motor before opening it.
+    // Set the requested valve position before driving the motor.
     if (session->pumpActive) {
-        ok = sysOutputsSetValve(true);
+        ok = sysOutputsSetValve(session->valveActive);
         ok = sysOutputsSetPumpDutyX1000(ok ? g_pumpDutyX1000 : 0L) && ok;
     } else {
         ok = sysOutputsSetPumpDutyX1000(0L);

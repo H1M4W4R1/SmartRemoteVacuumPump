@@ -119,7 +119,7 @@ bool fwControllerSetValve(const FwConfig *config, FwSession *session, bool activ
         session->currentPreloadActive = false;
         session->currentHoldPressureValid = false;
     }
-    if (!active && session->pumpActive) {
+    if (!active && session->pumpActive && (config->mode != FW_MODE_MANUAL)) {
         session->pumpActive = false;
         ok = fwControllerCommonSetPumpDutyX1000(0L);
         if (!ok) {
@@ -128,7 +128,7 @@ bool fwControllerSetValve(const FwConfig *config, FwSession *session, bool activ
         Serial.println("CTRL: pump hold, valve unlocked");
     }
     Serial.printf("CTRL: valve=%u\n", active ? 1U : 0U);
-    return fwControllerCommonApplyOutputs(session);
+    return fwControllerCommonApplyOutputs(session, config->mode == FW_MODE_MANUAL);
 }
 
 static bool fwControllerUpdatePressureStats(FwSession *session, int32_t pressureHpa)

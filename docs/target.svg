@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 490" width="900" height="490" role="img">
+<title>03   /   target_hysteresis · automatic · target_adaptive</title>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435874"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#f7fafc"/>
+<g font-family="Arial, sans-serif" text-anchor="middle" fill="#182c46">
+<text x="450" y="37" font-size="21" font-weight="bold">03   /   target_hysteresis · automatic · target_adaptive</text>
+<rect x="55" y="80" width="250" height="70" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/><text x="180" y="110" font-size="18" font-weight="bold">Regulacja wyłączona</text><text x="180" y="134" font-size="16">Zawór otwarty</text>
+<rect x="595" y="80" width="250" height="70" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/><text x="720" y="110" font-size="18" font-weight="bold">Regulacja aktywna</text><text x="720" y="134" font-size="16">Zawór otwarty</text>
+<rect x="55" y="345" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="375" font-size="18" font-weight="bold">Regulacja wyłączona</text><text x="180" y="399" font-size="16">Zawór zamknięty</text>
+<rect x="595" y="345" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="375" font-size="18" font-weight="bold">Regulacja aktywna</text><text x="720" y="399" font-size="16">Zawór zamknięty</text>
+<path d="M595 115H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="103" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Wyłącz regulację</text>
+<path d="M105 150V345" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="105" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zamknij zawór</text>
+<path d="M255 345V150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="255" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz zawór</text>
+<path d="M645 150V345" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="645" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zamknij zawór</text>
+<path d="M795 345V150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="795" y="245" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz zawór</text>
+<path d="M305 363H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="350" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Włącz regulację</text>
+<path d="M595 397H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="422" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Wyłącz regulację</text>
+</g></svg>

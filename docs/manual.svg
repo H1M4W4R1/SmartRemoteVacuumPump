@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" width="900" height="440" role="img">
+<title>01   /   manual</title>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435874"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#f7fafc"/>
+<g font-family="Arial, sans-serif" text-anchor="middle" fill="#182c46">
+<text x="450" y="37" font-size="21" font-weight="bold">01   /   manual</text>
+<rect x="55" y="80" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="110" font-size="18" font-weight="bold">Pompa wyłączona</text><text x="180" y="134" font-size="16">Zawór otwarty</text>
+<rect x="595" y="80" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="720" y="110" font-size="18" font-weight="bold">Pompa wyłączona</text><text x="720" y="134" font-size="16">Zawór zamknięty</text>
+<rect x="595" y="310" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="340" font-size="18" font-weight="bold">Pompa pracuje</text><text x="720" y="364" font-size="16">Zawór zamknięty</text>
+<rect x="55" y="310" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="180" y="340" font-size="18" font-weight="bold">Pompa pracuje</text><text x="180" y="364" font-size="16">Zawór otwarty</text>
+<path d="M305 98H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="88" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zamknij zawór</text>
+<path d="M595 132H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="155" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz zawór</text>
+<path d="M305 328H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="316" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zamknij zawór</text>
+<path d="M595 362H305" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="387" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz zawór</text>
+<path d="M180 310V150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="180" y="238" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Wyłącz pompę</text>
+<path d="M790 150V310" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="790" y="238" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Włącz pompę</text>
+<path d="M650 310V150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="650" y="238" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Wyłącz pompę</text>
+<path d="M280 150L620 310" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="238" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Włącz pompę</text>
+</g></svg>

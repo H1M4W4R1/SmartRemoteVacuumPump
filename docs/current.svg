@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620" role="img">
+<title>04   /   current_hysteresis · current_adaptive</title>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435874"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#f7fafc"/>
+<g font-family="Arial, sans-serif" text-anchor="middle" fill="#182c46">
+<text x="450" y="37" font-size="21" font-weight="bold">04   /   current_hysteresis · current_adaptive</text>
+<rect x="55" y="80" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="110" font-size="18" font-weight="bold">Bez celu</text><text x="180" y="134" font-size="16">Zawór otwarty</text>
+<rect x="595" y="80" width="250" height="70" rx="12" fill="#fff0d6" stroke="#b67515" stroke-width="2"/><text x="720" y="110" font-size="18" font-weight="bold">Cel zapisany</text><text x="720" y="134" font-size="16">Zawór otwarty</text>
+<rect x="55" y="285" width="250" height="70" rx="12" fill="#e6edf6" stroke="#637996" stroke-width="2"/><text x="180" y="315" font-size="18" font-weight="bold">Bez celu</text><text x="180" y="339" font-size="16">Zawór zamknięty</text>
+<rect x="595" y="285" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="720" y="315" font-size="18" font-weight="bold">Utrzymywanie celu</text><text x="720" y="339" font-size="16">Zawór zamknięty</text>
+<rect x="325" y="500" width="250" height="70" rx="12" fill="#d3f5ea" stroke="#087960" stroke-width="2"/><text x="450" y="530" font-size="18" font-weight="bold">Pompowanie wstępne</text><text x="450" y="554" font-size="16">Zawór zamknięty</text>
+<path d="M305 115H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="101" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zapisz p jako cel</text>
+<path d="M115 150V285" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="115" y="220" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zamknij zawór</text>
+<path d="M245 285V150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="245" y="220" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz zawór</text>
+<path d="M720 150V285" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="720" y="220" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zamknij zawór</text>
+<path d="M605 285L300 150" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="215" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz • usuń cel</text>
+<path d="M305 320H595" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="450" y="305" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zapisz p jako cel</text>
+<path d="M180 355L365 500" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="245" y="427" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Włącz pompę</text>
+<path d="M665 355L480 500" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="555" y="413" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Włącz pompę</text>
+<path d="M570 500L755 355" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="707" y="450" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Zapisz p jako cel</text>
+<path d="M325 535H24V115H55" fill="none" stroke="#435874" stroke-width="2" marker-end="url(#a)"/><text x="122" y="523" font-size="16" stroke="#f7fafc" stroke-width="6" paint-order="stroke">Otwórz • usuń cel</text>
+</g></svg>

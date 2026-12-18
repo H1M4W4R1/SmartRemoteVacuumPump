@@ -7,7 +7,7 @@ This project is a direct upgrade of previous one available <a href="https://gith
 Firmware controls a normally-open valve and three parallel 555-type pumps using cheap -100 to 100kPa pressure sensor as feedback.
 Pumps can be controlled using 433MHz ASK remote or using BLE.
 
-Current version: `3.0.0`
+Current version: `3.0.2`
 
 ## Controls
 
@@ -25,11 +25,13 @@ Button B controls the valve:
 
 - Button B toggles the valve lock.
 - Button B is ignored when valve remote control is disabled.
-- Opening the valve stops the pump in every mode, including `manual`.
+- In `manual`, button B and BLE `Valve:0;` (open) or `Valve:1;` (close) leave the motor running or stopped as it was. Stopping the motor with A or `Pump:0;` leaves the valve in its current position.
 - Automatic target and current modes only run the pump while the valve is locked.
-- Unlocking the valve while the pump is running immediately puts the pump on hold.
+- In automatic modes, opening the valve immediately stops the motor.
 
 ## Modes
+
+[State transition diagrams for all operating modes (Polish)](docs/tryby.md)
 
 `manual` lets the user control pump and valve directly.
 
@@ -57,7 +59,7 @@ Version 3.0.0 uses calibrated ADC millivolts instead of scaling raw counts again
 
 ## Timeout and fault behavior
 
-`PumpTimeoutLatch` defaults to `1` on every boot. Pumping time accumulates across motor stops within the same valve-closed session. Reaching `MaxPumping` stops the motor and keeps the valve closed. BLE, RF, and automatic modes cannot restart it until the valve opens and ends the session.
+`PumpTimeoutLatch` defaults to `1` on every boot. Pumping time accumulates while the motor runs, including with the valve open. Reaching `MaxPumping` stops the motor without changing the valve position. Restart is blocked until the session ends with the motor stopped and the valve open.
 
 For the requested exceptional behavior, send `PumpTimeoutLatch:0;`. Pumping time then resets whenever the motor stops, including a timeout. BLE/RF may explicitly restart it, and automatic maintenance may restart on a later control iteration. Disabling the latch also clears an existing pumping-timeout latch. This setting is not saved in NVS; query it with `PumpTimeoutLatch;`.
 
@@ -98,7 +100,7 @@ Write TX packets in the form `Command:data;`. Commands are case-insensitive; the
 | `PumpTimeoutLatch` | `PumpTimeoutLatch:0;` | `PumpTimeoutLatch:[0\|1];` | `0` or `1`; boot default `1`, not persisted |
 | `PumpRemoteDisabled` | `PumpRemoteDisabled:1;` | `PumpRemoteDisabled:[0\|1];` | `0` or `1` |
 | `ValveRemoteDisabled` | `ValveRemoteDisabled:1;` | `ValveRemoteDisabled:[0\|1];` | `0` or `1` |
-| `TargetPressure` | `TargetPressure:-500;` | `TargetPressure:[hPa];` | Integer `-1000` to `0` hPa; `-500` hPa = `-50` kPa |
+| `TargetPressure` | `TargetPressure:-500;` | `TargetPressure:[hPa];` | Integer `-1000` to `+1000` hPa; `-500` hPa = `-50` kPa |
 | `DefaultOn` | `DefaultOn:1;` | `DefaultOn:[0\|1];` | `0` or `1` |
 | `CalibrationActive` | `CalibrationActive:1;` | `CalibrationActive:[0\|1];` | `0` or `1` |
 | `PressureDeadzone` | `PressureDeadzone:50;` | `PressureDeadzone:[hPa];` | Integer `0` to `1000` hPa |
@@ -191,11 +193,20 @@ These tests compile the production sources against deterministic peripheral subs
 
 ## Versioning
 
-This project uses semantic versioning. The current released version is `3.0.0`.
+This project uses semantic versioning. The current released version is `3.0.2`.
 
 When firmware behavior, BLE values, or user-facing documentation changes, update both the current version above and the newest changelog entry in this file. Keep changelog entries newest first.
 
 ## Changelog
+
+### 3.0.2 - 2026-12-18
+
+- Added state diagrams for RF and BLE control, valve transitions and automatic motor control.
+
+### 3.0.1 - 2026-12-18
+
+- Corrected the documented BLE target range to -1000 through +1000 hPa.
+- Fixed manual RF and BLE valve control so opening the valve keeps a running pump on. Calibration still stops the motor and opens the valve.
 
 ### 3.0.0 - 2026-10-21
 
